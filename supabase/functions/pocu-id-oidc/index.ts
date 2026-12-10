@@ -5,7 +5,6 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ISSUER = "https://pocubrand.github.io/pocu-id/";
 const SITE = "https://pocubrand.github.io/pocu-id";
-const ORIGIN = "https://pocubrand.github.io";
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
@@ -81,7 +80,8 @@ async function verifyAccessToken(token: string) {
   try {
     const header = decodeJwtPart(parts[0]);
     const payload = decodeJwtPart(parts[1]);
-    if (header.alg !== "RS256" || payload.iss !== ISSUER || payload.exp < Math.floor(Date.now()/1000)) return null;
+    const now = Math.floor(Date.now() / 1000);
+    if (header.alg !== "RS256" || payload.iss !== ISSUER || typeof payload.exp !== "number" || payload.exp <= now || typeof payload.iat !== "number" || payload.iat > now + 60 || typeof payload.sub !== "string" || typeof payload.aud !== "string" || payload.token_use !== "access" || typeof header.kid !== "string") return null;
     const { data } = await admin.from("pocu_id_oidc_signing_keys").select("public_jwk").eq("key_id", header.kid).maybeSingle();
     if (!data) return null;
     const key = await crypto.subtle.importKey("jwk", data.public_jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
@@ -89,13 +89,16 @@ async function verifyAccessToken(token: string) {
     return valid ? payload : null;
   } catch { return null; }
 }
-async function readBody(req: Request) {
+async function readBody(req: Request): Promise<Record<string, unknown>> {
   const type = req.headers.get("content-type") ?? "";
   if (type.includes("application/x-www-form-urlencoded")) return Object.fromEntries(new URLSearchParams(await req.text()));
-  if (type.includes("application/json")) return await req.json();
+  if (type.includes("application/json")) {
+    const value: unknown = await req.json();
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) return value as Record<string, unknown>;
+  }
   return {};
 }
-async function authenticateClient(req: Request, body: Record<string, any>) {
+async function authenticateClient(req: Request, body: Record<string, unknown>) {
   let clientId = String(body.client_id ?? "");
   let secret = String(body.client_secret ?? "");
   const auth = req.headers.get("authorization") ?? "";
@@ -179,12 +182,18 @@ async function tokenPost(req: Request) {
   const scope = (consumed.scopes ?? []).join(" ");
   const baseClaims = { iss: ISSUER, sub: user.user.id, aud: client.client_id, iat: now, exp: now + 3600 };
   const accessToken = await signJwt({ ...baseClaims, scope, token_use: "access" }, key, kid);
-  const idToken = await signJwt({
-    ...baseClaims, auth_time: now, nonce: consumed.nonce ?? undefined,
-    email: user.user.email, email_verified: !!profile?.email_verified,
-    preferred_username: profile?.username, name: profile?.display_name ?? profile?.username,
-    picture: profile?.avatar_url,
-  }, key, kid);
+  const idClaims: Record<string, unknown> = { ...baseClaims, auth_time: now };
+  if (consumed.nonce) idClaims.nonce = consumed.nonce;
+  if ((consumed.scopes ?? []).includes("email")) {
+    idClaims.email = user.user.email;
+    idClaims.email_verified = !!profile?.email_verified;
+  }
+  if ((consumed.scopes ?? []).includes("profile")) {
+    idClaims.preferred_username = profile?.username;
+    idClaims.name = profile?.display_name ?? profile?.username;
+    idClaims.picture = profile?.avatar_url;
+  }
+  const idToken = await signJwt(idClaims, key, kid);
   const { error: connectedError } = await admin.from("pocu_id_connected_apps").upsert({
     user_id: user.user.id,
     app_slug: String(client.client_id),
