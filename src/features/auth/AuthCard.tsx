@@ -14,6 +14,10 @@ export function AuthCard() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [showPassword, setShowPassword] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [resetLinkReady, setResetLinkReady] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
 
   const [form, setForm] = useState({
     email: '',
@@ -45,11 +49,47 @@ export function AuthCard() {
   // Страховка: если компонент восстановлен из кеша/bfcache с залипшим состоянием,
   // сбрасываем 2FA-шаг при каждом монтировании формы
   useEffect(() => {
+    const { data: listener } = getSupabaseBrowser().auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN' && window.location.hash.includes('type=recovery')) {
+        setResetMode(true);
+        setResetSent(true);
+        setResetLinkReady(true);
+        setError(null);
+      }
+    });
     setTwoFaToken(null);
     setTwoFaCode('');
     setError(null);
     setFieldErrors({});
+    return () => listener.subscription.unsubscribe();
   }, []);
+
+  async function sendPasswordReset() {
+    reset(); setLoading(true);
+    try {
+      const { error } = await getSupabaseBrowser().auth.resetPasswordForEmail(form.email.trim().toLowerCase(), {
+        redirectTo: window.location.origin + '/pocu-id/login/',
+      });
+      if (error) throw error;
+      setResetSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось отправить письмо.');
+    } finally { setLoading(false); }
+  }
+
+  async function saveNewPassword(e: React.FormEvent) {
+    e.preventDefault(); reset(); setLoading(true);
+    try {
+      if (newPassword.length < 10 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) throw new Error('Минимум 10 символов, строчная и заглавная буква, цифра.');
+      const { error } = await getSupabaseBrowser().auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      await getSupabaseBrowser().auth.signOut({ scope: 'local' });
+      setResetMode(false); setResetSent(false); setResetLinkReady(false); setNewPassword('');
+      setError('Пароль успешно обновлён. Теперь войдите с новым паролем.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось обновить пароль.');
+    } finally { setLoading(false); }
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -203,7 +243,20 @@ export function AuthCard() {
             </div>
           )}
 
-          {twoFaToken ? (
+          {resetMode && resetLinkReady ? (
+            <form onSubmit={saveNewPassword} className="space-y-4">
+              <Field label="Новый пароль" type="password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Минимум 10 символов" autoComplete="new-password" icon={<LockIcon />} />
+              <p className="text-[11px] text-[var(--color-pocu-muted)]">Не менее 10 символов, включая строчную и заглавную букву и цифру.</p>
+              <button type="submit" disabled={loading || newPassword.length < 10 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)} className="btn-primary">{loading ? 'Сохраняем…' : 'Сохранить новый пароль'}</button>
+            </form>
+          ) : resetMode ? (
+            <form onSubmit={(e)=>{e.preventDefault();void sendPasswordReset();}} className="space-y-4">
+              <p className="text-sm text-[var(--color-pocu-muted)]">{resetSent ? 'Письмо отправлено. Откройте ссылку из письма на этом устройстве, чтобы задать новый пароль.' : 'Укажите email аккаунта. Мы отправим ссылку для восстановления пароля.'}</p>
+              <Field label="Email" type="email" value={form.email} onChange={update('email')} placeholder="you@example.com" autoComplete="email" icon={<MailIcon />} />
+              <button type="submit" disabled={loading || !form.email.trim() || resetSent} className="btn-primary">{loading ? 'Отправляем…' : resetSent ? 'Письмо отправлено' : 'Отправить ссылку'}</button>
+              <button type="button" onClick={()=>{setResetMode(false);setResetSent(false);setResetLinkReady(false);reset();}} className="w-full text-xs text-[var(--color-pocu-muted)]">Вернуться ко входу</button>
+            </form>
+          ) : twoFaToken ? (
             <form onSubmit={submit2fa} className="space-y-4">
               <div>
                 <label className="block text-[10.5px] uppercase tracking-[0.14em] text-[var(--color-pocu-muted)] font-medium mb-2">
@@ -284,6 +337,7 @@ export function AuthCard() {
                       isLogin ? (
                         <button
                           type="button"
+                          onClick={() => { reset(); setResetMode(true); }}
                           className="text-[12px] text-[var(--color-pocu-muted)] hover:text-[var(--color-pocu-text)] transition-colors"
                         >
                           Забыли пароль?

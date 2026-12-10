@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { PocuLogo } from '@/shared/ui/PocuLogo';
+import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import {
   HomeIcon,
   UserIcon,
@@ -43,9 +44,8 @@ export function Sidebar({ user }: { user: User }) {
   async function logout() {
     setLoggingOut(true);
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-      // Жёсткая навигация: полностью очищает клиентское состояние (включая возможный кеш /login)
-      window.location.href = '/login';
+      await getSupabaseBrowser().auth.signOut();
+      window.location.href = '/pocu-id/login/';
     } catch {
       setLoggingOut(false);
     }
