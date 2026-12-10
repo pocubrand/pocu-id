@@ -119,7 +119,6 @@ async function authorizeGet(req: Request) {
   const { data: client } = await admin.from("pocu_id_oauth_clients").select("client_id,redirect_uris").eq("client_id", clientId).maybeSingle();
   if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
   try { const target = new URL(redirectUri); if (target.protocol !== "https:" && target.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
-  try { const target = new URL(redirectUri); if (target.protocol !== "https:" && target.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
   const params = new URLSearchParams(url.searchParams);
   return Response.redirect(SITE + "/oauth/consent/?" + params.toString(), 302);
 }
@@ -131,6 +130,13 @@ async function authorizePost(req: Request) {
   const redirectUri = String(body.redirect_uri ?? "");
   const { data: client } = await admin.from("pocu_id_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
   if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
+  let redirectTarget: URL;
+  try { redirectTarget = new URL(redirectUri); if (redirectTarget.protocol !== "https:" && redirectTarget.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
+  if (body.action === "deny") {
+    redirectTarget.searchParams.set("error", "access_denied");
+    if (body.state) redirectTarget.searchParams.set("state", String(body.state));
+    return json({ redirect_to: redirectTarget.toString() });
+  }
   const scopes = String(body.scope ?? "openid").split(/\s+/).filter(Boolean);
   if (new Set(scopes).size !== scopes.length) return json({ error: "invalid_scope" }, 400);
   if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400);

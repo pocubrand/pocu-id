@@ -15,14 +15,14 @@ export default function LoginPage(){
     if(!active)return;
     if(error)console.error('Pocu ID auth callback failed',error.message);
     window.history.replaceState({},document.title,window.location.pathname);
-    if(!error)router.replace('/dashboard');
+    if(!error){const next=url.searchParams.get('next');const target=next&&next.startsWith('/pocu-id/oauth/consent/')?next:'/pocu-id/dashboard/';window.location.assign(new URL(target,window.location.origin).toString());}
    });
   }else if(url.hash.includes('access_token=')||url.hash.includes('refresh_token=')){
    supabase.auth.getSession().then(({data,error})=>{
     if(!active)return;
     if(error)console.error('Pocu ID auth callback failed',error.message);
     window.history.replaceState({},document.title,window.location.pathname);
-    if(data.session)router.replace('/dashboard');
+    if(data.session){const next=url.searchParams.get('next');const target=next&&next.startsWith('/pocu-id/oauth/consent/')?next:'/pocu-id/dashboard/';window.location.assign(new URL(target,window.location.origin).toString());}
    });
   }
   return()=>{active=false;};

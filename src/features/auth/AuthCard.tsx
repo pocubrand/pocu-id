@@ -26,6 +26,21 @@ export function AuthCard() {
     displayName: '',
   });
 
+  const goAfterAuth = () => {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next) {
+      try {
+        const target = new URL(next, window.location.origin);
+        if (target.origin === window.location.origin && target.pathname.startsWith('/pocu-id/oauth/consent/')) {
+          window.location.assign(target.toString());
+          return;
+        }
+      } catch {}
+    }
+    router.push('/dashboard');
+    router.refresh();
+  };
+
   const update =
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -114,7 +129,7 @@ export function AuthCard() {
           password: form.password,
           options: {
             data: { username: form.username.trim().toLowerCase(), display_name: form.displayName.trim() || null },
-            emailRedirectTo: window.location.origin + '/pocu-id/login/',
+            emailRedirectTo: (() => { const callback = new URL('/pocu-id/login/', window.location.origin); const next = new URLSearchParams(window.location.search).get('next'); if (next) { try { const target = new URL(next, window.location.origin); if (target.origin === window.location.origin && target.pathname.startsWith('/pocu-id/oauth/consent/')) callback.searchParams.set('next', target.pathname + target.search); } catch {} } return callback.toString(); })(),
           },
         });
         if (signUpError) throw signUpError;
@@ -123,8 +138,7 @@ export function AuthCard() {
           setMode('login');
           return;
         }
-        router.push('/dashboard');
-        router.refresh();
+        goAfterAuth();
         return;
       }
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
@@ -143,8 +157,7 @@ export function AuthCard() {
         return;
       }
       if (!data.session) throw new Error('Сессия не создана. Попробуйте войти ещё раз.');
-      router.push('/dashboard');
-      router.refresh();
+      goAfterAuth();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось связаться с Supabase.');
     } finally {
