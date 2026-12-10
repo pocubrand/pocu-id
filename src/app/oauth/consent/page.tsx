@@ -6,7 +6,7 @@ function ConsentContent(){
  const params=useSearchParams();const [user,setUser]=useState<any>(null);const [busy,setBusy]=useState(false);const [error,setError]=useState('');
  const clientId=params.get('client_id')??'';const redirectUri=params.get('redirect_uri')??'';const state=params.get('state')??'';const scope=params.get('scope')??'openid profile email';const challenge=params.get('code_challenge')??'';const method=params.get('code_challenge_method')??'';const nonce=params.get('nonce')??'';
  useEffect(()=>{let active=true;getSupabaseBrowser().auth.getUser().then(({data})=>{if(!active)return;if(!data.user)window.location.href='/pocu-id/login/';else setUser(data.user);});return()=>{active=false;};},[]);
- function returnError(reason:string){try{const target=new URL(redirectUri);target.searchParams.set('error',reason);if(state)target.searchParams.set('state',state);window.location.href=target.toString();}catch{setError('Некорректный адрес возврата приложения.');}}
+ function returnError(reason:string){setError('Вы отменили подключение.');}
  async function decide(allow:boolean){
   if(!allow){returnError('access_denied');return;}
   if(!user||!redirectUri||!clientId){setError('Не удалось проверить запрос приложения.');return;}
