@@ -1,6 +1,14 @@
 import type { Metadata } from 'next';
+import { Montserrat } from 'next/font/google';
 import './globals.css';
 import { Background } from '@/shared/ui/Background';
+
+const montserrat = Montserrat({
+  subsets: ['latin', 'cyrillic'],
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-montserrat',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'Pocu ID — Единый аккаунт экосистемы',
@@ -9,7 +17,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" data-theme="dark" data-theme-mode="dark" suppressHydrationWarning>
+    <html
+      lang="ru"
+      className={montserrat.variable}
+      data-theme="dark"
+      data-theme-mode="dark"
+      suppressHydrationWarning
+    >
       <head>
         <meta name="darkreader-lock" />
         <link rel="manifest" href="./manifest.json" />
