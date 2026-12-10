@@ -83,7 +83,7 @@ export function AuthCard() {
     reset(); setLoading(true);
     try {
       const { error } = await getSupabaseBrowser().auth.resetPasswordForEmail(form.email.trim().toLowerCase(), {
-        redirectTo: window.location.origin + '/pocu-id/login/',
+        redirectTo: 'https://pocubrand.github.io/pocu-id/login/',
       });
       if (error) throw error;
       setResetSent(true);
@@ -129,7 +129,7 @@ export function AuthCard() {
           password: form.password,
           options: {
             data: { username: form.username.trim().toLowerCase(), display_name: form.displayName.trim() || null },
-            emailRedirectTo: (() => { const callback = new URL('/pocu-id/login/', window.location.origin); const next = new URLSearchParams(window.location.search).get('next'); if (next) { try { const target = new URL(next, window.location.origin); if (target.origin === window.location.origin && target.pathname.startsWith('/pocu-id/oauth/consent/')) callback.searchParams.set('next', target.pathname + target.search); } catch {} } return callback.toString(); })(),
+            emailRedirectTo: (() => { const callback = new URL('https://pocubrand.github.io/pocu-id/auth/confirmed/'); const next = new URLSearchParams(window.location.search).get('next'); if (next) { try { const target = new URL(next, 'https://pocubrand.github.io'); if (target.origin === 'https://pocubrand.github.io' && target.pathname.startsWith('/pocu-id/oauth/consent/')) callback.searchParams.set('next', target.pathname + target.search); } catch {} } return callback.toString(); })(),
           },
         });
         if (signUpError) throw signUpError;
