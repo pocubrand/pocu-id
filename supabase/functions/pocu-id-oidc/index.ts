@@ -1,0 +1,216 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ISSUER = "https://pocubrand.github.io/pocu-id/";
+const SITE = "https://pocubrand.github.io/pocu-id";
+const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+const cors = {
+  "Access-Control-Allow-Origin": SITE,
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Vary": "Origin",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+const utf8 = new TextEncoder();
+async function sha256(value: string) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(value)));
+}
+async function hashHex(value: string) {
+  return [...await sha256(value)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function randomToken(bytes = 32) {
+  const b = crypto.getRandomValues(new Uint8Array(bytes));
+  return b64url(b);
+}
+function decodeJwtPart(value: string) {
+  return JSON.parse(new TextDecoder().decode(fromB64url(value)));
+}
+async function signJwt(claims: Record<string, unknown>, key: CryptoKey, kid: string) {
+  const head = b64url(utf8.encode(JSON.stringify({ alg: "RS256", typ: "JWT", kid })));
+  const body = b64url(utf8.encode(JSON.stringify(claims)));
+  const input = head + "." + body;
+  const signature = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, utf8.encode(input)));
+  return input + "." + b64url(signature);
+}
+async function getSigningKey() {
+  const kid = "pocu-id-rs256-1";
+  const { data: existing, error } = await admin.from("pocu_id_oidc_signing_keys").select("private_key_pem,public_jwk").eq("key_id", kid).maybeSingle();
+  if (error) throw error;
+  if (existing) {
+    const pem = existing.private_key_pem.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+    const pkcs8 = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("pkcs8", pkcs8, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+    return { key, jwk: existing.public_jwk, kid };
+  }
+  const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" }, true, ["sign","verify"]);
+  const privateBytes = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  const privatePem = "-----BEGIN PRIVATE KEY-----\n" + btoa(String.fromCharCode(...privateBytes)).match(/.{1,64}/g)!.join("\n") + "\n-----END PRIVATE KEY-----";
+  const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
+  const publicJwk = { kty: jwk.kty, use: "sig", alg: "RS256", kid, n: jwk.n, e: jwk.e };
+  const { error: insertError } = await admin.from("pocu_id_oidc_signing_keys").insert({ key_id: kid, private_key_pem: privatePem, public_jwk: publicJwk });
+  if (insertError) {
+    const { data: raced } = await admin.from("pocu_id_oidc_signing_keys").select("private_key_pem,public_jwk").eq("key_id", kid).maybeSingle();
+    if (!raced) throw insertError;
+    const pem = raced.private_key_pem.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+    const pkcs8 = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey("pkcs8", pkcs8, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+    return { key, jwk: raced.public_jwk, kid };
+  }
+  return { key: pair.privateKey, jwk: publicJwk, kid };
+}
+async function getUserFromBearer(req: Request) {
+  const auth = req.headers.get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return null;
+  const { data, error } = await admin.auth.getUser(auth.slice(7));
+  return error ? null : data.user;
+}
+async function verifyPkce(verifier: string, challenge: string) {
+  return b64url(await sha256(verifier)) === challenge;
+}
+async function verifyAccessToken(token: string) {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const header = decodeJwtPart(parts[0]);
+    const payload = decodeJwtPart(parts[1]);
+    if (header.alg !== "RS256" || payload.iss !== ISSUER || payload.exp < Math.floor(Date.now()/1000)) return null;
+    const { data } = await admin.from("pocu_id_oidc_signing_keys").select("public_jwk").eq("key_id", header.kid).maybeSingle();
+    if (!data) return null;
+    const key = await crypto.subtle.importKey("jwk", data.public_jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, fromB64url(parts[2]), utf8.encode(parts[0] + "." + parts[1]));
+    return valid ? payload : null;
+  } catch { return null; }
+}
+async function readBody(req: Request) {
+  const type = req.headers.get("content-type") ?? "";
+  if (type.includes("application/x-www-form-urlencoded")) return Object.fromEntries(new URLSearchParams(await req.text()));
+  if (type.includes("application/json")) return await req.json();
+  return {};
+}
+async function authenticateClient(req: Request, body: Record<string, any>) {
+  let clientId = String(body.client_id ?? "");
+  let secret = String(body.client_secret ?? "");
+  const auth = req.headers.get("authorization") ?? "";
+  if (auth.startsWith("Basic ")) {
+    const [id, ...rest] = atob(auth.slice(6)).split(":");
+    clientId = id;
+    secret = rest.join(":");
+  }
+  if (!clientId) return null;
+  const { data: client } = await admin.from("pocu_id_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
+  if (!client) return null;
+  if (!client.is_public) {
+    if (!secret || !client.client_secret_hash || await hashHex(secret) !== client.client_secret_hash) return null;
+  }
+  return client;
+}
+async function authorizeGet(req: Request) {
+  const url = new URL(req.url);
+  const clientId = url.searchParams.get("client_id") ?? "";
+  const redirectUri = url.searchParams.get("redirect_uri") ?? "";
+  const { data: client } = await admin.from("pocu_id_oauth_clients").select("client_id,redirect_uris").eq("client_id", clientId).maybeSingle();
+  if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
+  const params = new URLSearchParams(url.searchParams);
+  return Response.redirect(SITE + "/oauth/consent/?" + params.toString(), 302);
+}
+async function authorizePost(req: Request) {
+  const user = await getUserFromBearer(req);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const body = await readBody(req);
+  const clientId = String(body.client_id ?? "");
+  const redirectUri = String(body.redirect_uri ?? "");
+  const { data: client } = await admin.from("pocu_id_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
+  if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
+  const scopes = String(body.scope ?? "openid").split(/\s+/).filter(Boolean);
+  if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400);
+  const challenge = String(body.code_challenge ?? "");
+  const method = String(body.code_challenge_method ?? "");
+  if (!client.is_public && !challenge) return json({ error: "invalid_request", error_description: "PKCE required" }, 400);
+  if (challenge && method !== "S256") return json({ error: "invalid_request", error_description: "S256 required" }, 400);
+  const code = randomToken(32);
+  const { error } = await admin.from("pocu_id_authorization_codes").insert({
+    code_hash: await hashHex(code), client_id: clientId, user_id: user.id, redirect_uri: redirectUri,
+    scopes, code_challenge: challenge || null, nonce: String(body.nonce ?? "") || null,
+    expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+  });
+  if (error) return json({ error: "server_error" }, 500);
+  const target = new URL(redirectUri);
+  target.searchParams.set("code", code);
+  if (body.state) target.searchParams.set("state", String(body.state));
+  return json({ redirect_to: target.toString() });
+}
+async function tokenPost(req: Request) {
+  const body = await readBody(req);
+  const client = await authenticateClient(req, body);
+  if (!client) return json({ error: "invalid_client" }, 401);
+  if (body.grant_type !== "authorization_code") return json({ error: "unsupported_grant_type" }, 400);
+  const code = String(body.code ?? "");
+  const redirectUri = String(body.redirect_uri ?? "");
+  const verifier = String(body.code_verifier ?? "");
+  if (!code || !redirectUri) return json({ error: "invalid_request" }, 400);
+  const codeHash = await hashHex(code);
+  const { data: record } = await admin.from("pocu_id_authorization_codes").select("*").eq("code_hash", codeHash).eq("client_id", client.client_id).maybeSingle();
+  if (!record || record.used_at || new Date(record.expires_at).getTime() < Date.now() || record.redirect_uri !== redirectUri) return json({ error: "invalid_grant" }, 400);
+  if (record.code_challenge && (!verifier || !await verifyPkce(verifier, record.code_challenge))) return json({ error: "invalid_grant", error_description: "PKCE verification failed" }, 400);
+  if (client.is_public && !record.code_challenge) return json({ error: "invalid_grant", error_description: "PKCE required" }, 400);
+  const { data: consumed, error: consumeError } = await admin.from("pocu_id_authorization_codes").update({ used_at: new Date().toISOString() }).eq("code_hash", codeHash).is("used_at", null).gt("expires_at", new Date().toISOString()).select("user_id,scopes,nonce").maybeSingle();
+  if (consumeError || !consumed) return json({ error: "invalid_grant" }, 400);
+  const { data: user } = await admin.auth.admin.getUserById(consumed.user_id);
+  if (!user.user) return json({ error: "invalid_grant" }, 400);
+  const { data: profile } = await admin.from("pocu_id_profiles").select("username,display_name,avatar_url,email_verified").eq("id", user.user.id).maybeSingle();
+  const now = Math.floor(Date.now()/1000);
+  const { key, kid } = await getSigningKey();
+  const scope = (consumed.scopes ?? []).join(" ");
+  const baseClaims = { iss: ISSUER, sub: user.user.id, aud: client.client_id, iat: now, exp: now + 3600 };
+  const accessToken = await signJwt({ ...baseClaims, scope, token_use: "access" }, key, kid);
+  const idToken = await signJwt({
+    ...baseClaims, auth_time: now, nonce: consumed.nonce ?? undefined,
+    email: user.user.email, email_verified: !!profile?.email_verified,
+    preferred_username: profile?.username, name: profile?.display_name ?? profile?.username,
+    picture: profile?.avatar_url,
+  }, key, kid);
+  return json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, id_token: idToken, scope });
+}
+async function userinfo(req: Request) {
+  const auth = req.headers.get("authorization") ?? "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "invalid_token" }, 401);
+  const claims = await verifyAccessToken(auth.slice(7));
+  if (!claims || claims.token_use !== "access") return json({ error: "invalid_token" }, 401);
+  const { data: user } = await admin.auth.admin.getUserById(String(claims.sub));
+  if (!user.user) return json({ error: "invalid_token" }, 401);
+  const { data: profile } = await admin.from("pocu_id_profiles").select("username,display_name,avatar_url,email_verified").eq("id", user.user.id).maybeSingle();
+  const scopes = String(claims.scope ?? "").split(/\s+/);
+  const result: Record<string, unknown> = { sub: user.user.id };
+  if (scopes.includes("email")) { result.email = user.user.email; result.email_verified = !!profile?.email_verified; }
+  if (scopes.includes("profile")) {
+    result.preferred_username = profile?.username;
+    result.name = profile?.display_name ?? profile?.username;
+    result.picture = profile?.avatar_url;
+  }
+  return json(result);
+}
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const path = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
+  try {
+    if (path === "authorize" && req.method === "GET") return await authorizeGet(req);
+    if (path === "authorize" && req.method === "POST") return await authorizePost(req);
+    if (path === "token" && req.method === "POST") return await tokenPost(req);
+    if (path === "userinfo" && (req.method === "GET" || req.method === "POST")) return await userinfo(req);
+    if (path === "jwks" && req.method === "GET") {
+      const { jwk } = await getSigningKey();
+      return json({ keys: [jwk] });
+    }
+    return json({ error: "not_found" }, 404);
+  } catch (error) {
+    console.error("pocu-id-oidc error", error);
+    return json({ error: "server_error" }, 500);
+  }
+});

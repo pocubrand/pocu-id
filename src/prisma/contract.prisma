@@ -1,0 +1,142 @@
+// use prisma-8
+
+model User {
+  id            String            @id @onCreate(cuid(2))
+  email         String            @unique
+  emailVerified DateTime?
+  passwordHash  String
+  username      String            @unique
+  displayName   String?
+  avatarUrl     String?
+  createdAt     temporal.CreatedAt
+  updatedAt     temporal.UpdatedAt
+
+  totpSecret    String?
+  totpEnabled   Boolean           @default(false)
+
+  sessions Session[]
+  loginHistory LoginHistory[]
+  connectedApps   ConnectedApp[]
+  notifications   Notification[]
+  settings        UserSettings?
+  backupCodes     BackupCode[]
+  twoFactorTokens TwoFactorToken[]
+  authorizationCodes AuthorizationCode[]
+}
+
+model Session {
+  id        String    @id @onCreate(cuid(2))
+  userId    String
+  userAgent String?
+  ipAddress String?
+  createdAt temporal.CreatedAt
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model LoginHistory {
+  id        String    @id @onCreate(cuid(2))
+  userId    String
+  ipAddress String?
+  userAgent String?
+  success   Boolean
+  createdAt temporal.CreatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model ConnectedApp {
+  id          String    @id @onCreate(cuid(2))
+  userId      String
+  appSlug     String
+  scopes      String[]
+  connectedAt temporal.CreatedAt
+  revokedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, appSlug])
+  @@index([userId])
+}
+
+model Notification {
+  id        String    @id @onCreate(cuid(2))
+  userId    String
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt temporal.CreatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model UserSettings {
+  userId                  String    @id
+  theme                   String    @default("dark")
+  language                String    @default("ru")
+  emailNotifications      Boolean   @default(true)
+  securityNotifications   Boolean   @default(true)
+  profileVisibility       String    @default("public")
+  deleteRequestedAt       DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BackupCode {
+  id        String    @id @onCreate(cuid(2))
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt temporal.CreatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model TwoFactorToken {
+  id        String    @id @onCreate(cuid(2))
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model OAuthClient {
+  id           String    @id @onCreate(cuid(2))
+  clientId     String    @unique
+  clientSecret String?
+  name         String
+  redirectUris String[]
+  scopes       String[]
+  isPublic     Boolean   @default(false)
+  createdAt    temporal.CreatedAt
+}
+
+model AuthorizationCode {
+  code          String    @id
+  clientId      String
+  userId        String
+  redirectUri   String
+  scopes        String[]
+  codeChallenge String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

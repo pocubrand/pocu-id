@@ -1,0 +1,7 @@
+project_id = "tpkirrvhojtukzldalvj"
+
+[functions.pocu-id-api]
+verify_jwt = false
+
+[functions.pocu-id-oidc]
+verify_jwt = false
