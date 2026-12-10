@@ -1,4 +1,4 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import { Montserrat } from 'next/font/google';
 import './globals.css';
 import { Background } from '@/shared/ui/Background';
@@ -12,15 +12,16 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: 'Pocu ID вЂ” Р•РґРёРЅС‹Р№ Р°РєРєР°СѓРЅС‚ СЌРєРѕСЃРёСЃС‚РµРјС‹',
-  description: 'Р•РґРёРЅР°СЏ СЃРёСЃС‚РµРјР° Р°РєРєР°СѓРЅС‚РѕРІ РґР»СЏ С†РёС„СЂРѕРІРѕР№ СЌРєРѕСЃРёСЃС‚РµРјС‹ Pocu',
+  title: 'Pocu ID — Единый аккаунт экосистемы',
+  description: 'Единая система аккаунтов для цифровой экосистемы Pocu',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="ru"
-      className={montserrat.variable}      suppressHydrationWarning
+      className={montserrat.variable}
+      suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: "(function(){try{var m=localStorage.getItem('pocu-id-theme')||'dark';var t=m==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;document.documentElement.dataset.themeMode=m;document.documentElement.dataset.theme=t;}catch(e){}})();" }} />
