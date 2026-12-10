@@ -1,7 +1,8 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import { Montserrat } from 'next/font/google';
 import './globals.css';
 import { Background } from '@/shared/ui/Background';
+import { ThemeSync } from '@/shared/ui/ThemeSync';
 
 const montserrat = Montserrat({
   subsets: ['latin', 'cyrillic'],
@@ -11,20 +12,18 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: 'Pocu ID — Единый аккаунт экосистемы',
-  description: 'Единая система аккаунтов для цифровой экосистемы Pocu',
+  title: 'Pocu ID вЂ” Р•РґРёРЅС‹Р№ Р°РєРєР°СѓРЅС‚ СЌРєРѕСЃРёСЃС‚РµРјС‹',
+  description: 'Р•РґРёРЅР°СЏ СЃРёСЃС‚РµРјР° Р°РєРєР°СѓРЅС‚РѕРІ РґР»СЏ С†РёС„СЂРѕРІРѕР№ СЌРєРѕСЃРёСЃС‚РµРјС‹ Pocu',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="ru"
-      className={montserrat.variable}
-      data-theme="dark"
-      data-theme-mode="dark"
-      suppressHydrationWarning
+      className={montserrat.variable}      suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: "(function(){try{var m=localStorage.getItem('pocu-id-theme')||'dark';var t=m==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;document.documentElement.dataset.themeMode=m;document.documentElement.dataset.theme=t;}catch(e){}})();" }} />
         <meta name="darkreader-lock" />
         <link rel="manifest" href="/pocu-id/manifest.json" />
         <meta name="theme-color" content="#04080f" />
@@ -34,9 +33,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="apple-touch-icon" href="/pocu-id/icons/apple-icon-180.png" />
       </head>
       <body className="min-h-dvh antialiased selection:bg-[#886BF2]/30">
+        <ThemeSync />
         <Background />
         {children}
       </body>
     </html>
   );
 }
+
+
