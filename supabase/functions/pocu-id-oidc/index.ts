@@ -5,11 +5,12 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ISSUER = "https://pocubrand.github.io/pocu-id/";
 const SITE = "https://pocubrand.github.io/pocu-id";
+const ORIGIN = "https://pocubrand.github.io";
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 const cors = {
-  "Access-Control-Allow-Origin": SITE,
+  "Access-Control-Allow-Origin": "https://pocubrand.github.io",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Vary": "Origin",

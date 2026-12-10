@@ -6,7 +6,7 @@ import { useState } from 'react';
 export function PocuLogo({
   size = 44,
   withText = true,
-  src = '/logo.png',
+  src = '/pocu-id/logo.png',
 }: {
   size?: number;
   withText?: boolean;
