@@ -1,3 +1,5 @@
+[Reading 44 lines from start (total: 44 lines, 0 remaining)]
+
 name: Deploy Pocu ID to GitHub Pages
 
 on:
@@ -19,10 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -42,3 +40,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+[executed on device: bluefsh (51db3d48-18c1-42c5-8277-5ca46e2e6907)]
