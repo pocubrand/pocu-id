@@ -118,6 +118,8 @@ async function authorizeGet(req: Request) {
   const redirectUri = url.searchParams.get("redirect_uri") ?? "";
   const { data: client } = await admin.from("pocu_id_oauth_clients").select("client_id,redirect_uris").eq("client_id", clientId).maybeSingle();
   if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
+  try { const target = new URL(redirectUri); if (target.protocol !== "https:" && target.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
+  try { const target = new URL(redirectUri); if (target.protocol !== "https:" && target.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
   const params = new URLSearchParams(url.searchParams);
   return Response.redirect(SITE + "/oauth/consent/?" + params.toString(), 302);
 }
@@ -130,11 +132,11 @@ async function authorizePost(req: Request) {
   const { data: client } = await admin.from("pocu_id_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
   if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
   const scopes = String(body.scope ?? "openid").split(/\s+/).filter(Boolean);
+  if (new Set(scopes).size !== scopes.length) return json({ error: "invalid_scope" }, 400);
   if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400);
   const challenge = String(body.code_challenge ?? "");
   const method = String(body.code_challenge_method ?? "");
-  if (!client.is_public && !challenge) return json({ error: "invalid_request", error_description: "PKCE required" }, 400);
-  if (challenge && method !== "S256") return json({ error: "invalid_request", error_description: "S256 required" }, 400);
+  if (!challenge || method !== "S256") return json({ error: "invalid_request", error_description: "PKCE S256 required" }, 400);
   const code = randomToken(32);
   const { error } = await admin.from("pocu_id_authorization_codes").insert({
     code_hash: await hashHex(code), client_id: clientId, user_id: user.id, redirect_uri: redirectUri,
@@ -177,6 +179,14 @@ async function tokenPost(req: Request) {
     preferred_username: profile?.username, name: profile?.display_name ?? profile?.username,
     picture: profile?.avatar_url,
   }, key, kid);
+  const { error: connectedError } = await admin.from("pocu_id_connected_apps").upsert({
+    user_id: user.user.id,
+    app_slug: String(client.client_id),
+    scopes: consumed.scopes ?? [],
+    connected_at: new Date().toISOString(),
+    revoked_at: null,
+  }, { onConflict: "user_id,app_slug" });
+  if (connectedError) throw connectedError;
   return json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, id_token: idToken, scope });
 }
 async function userinfo(req: Request) {
