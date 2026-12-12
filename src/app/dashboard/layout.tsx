@@ -6,17 +6,16 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { PocuLogo } from '@/shared/ui/PocuLogo';
 import {
-  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon,
-  LogOutIcon, MenuIcon, XIcon,
+  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon,
 } from '@/shared/ui/icons';
 
 const nav = [
-  { href: '/dashboard', label: 'Обзор', icon: HomeIcon },
-  { href: '/dashboard/profile', label: 'Профиль', icon: UserIcon },
-  { href: '/dashboard/security', label: 'Безопасность', icon: ShieldIcon },
-  { href: '/dashboard/apps', label: 'Приложения', icon: GridIcon },
-  { href: '/dashboard/notifications', label: 'Уведомления', icon: BellIcon },
-  { href: '/dashboard/settings', label: 'Настройки', icon: SettingsIcon },
+  { href: '/dashboard', label: 'Обзор', mobileLabel: 'Главная', icon: HomeIcon },
+  { href: '/dashboard/profile', label: 'Профиль', mobileLabel: 'Профиль', icon: UserIcon },
+  { href: '/dashboard/security', label: 'Безопасность', mobileLabel: 'Защита', icon: ShieldIcon },
+  { href: '/dashboard/apps', label: 'Приложения', mobileLabel: 'Прилож.', icon: GridIcon },
+  { href: '/dashboard/notifications', label: 'Уведомления', mobileLabel: 'Увед.', icon: BellIcon },
+  { href: '/dashboard/settings', label: 'Настройки', mobileLabel: 'Настр.', icon: SettingsIcon },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -24,7 +23,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
-  const [menu, setMenu] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -56,7 +54,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   async function logout() {
     if (loggingOut) return;
     setLoggingOut(true);
-    await getSupabaseBrowser().auth.signOut();
+    const { error } = await getSupabaseBrowser().auth.signOut({ scope: 'local' });
+    if (error) {
+      console.error('Pocu ID sign-out failed:', error.message);
+      setLoggingOut(false);
+      return;
+    }
     router.replace('/login');
   }
 
@@ -113,29 +116,28 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <button onClick={logout} disabled={loggingOut} className="dashboard-mobile-logout">
               {loggingOut ? 'Выход…' : 'Выйти'}
             </button>
-            <button
-              onClick={() => setMenu(value => !value)}
-              className="dashboard-menu-button"
-              aria-label={menu ? 'Закрыть меню' : 'Открыть меню'}
-              aria-expanded={menu}
-            >
-              {menu ? <XIcon /> : <MenuIcon />}
-            </button>
           </div>
         </header>
 
-        <nav className={`dashboard-mobile-nav ${menu ? 'is-open' : ''}`} aria-label="Мобильная навигация">
-          {nav.map(({ href, label, icon: Icon }) => {
+        <div className="dashboard-content">{children}</div>
+
+        <nav className="dashboard-tabbar" aria-label="Мобильная навигация">
+          {nav.map(({ href, label, mobileLabel, icon: Icon }) => {
             const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href);
             return (
-              <Link key={href} href={href} onClick={() => setMenu(false)} className={`dashboard-nav-link ${active ? 'is-active' : ''}`}>
-                <Icon /><span>{label}</span>
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                aria-current={active ? 'page' : undefined}
+                className={`dashboard-tab-link ${active ? 'is-active' : ''}`}
+              >
+                <span className="dashboard-tab-icon"><Icon /></span>
+                <span className="dashboard-tab-label">{mobileLabel}</span>
               </Link>
             );
           })}
         </nav>
-
-        <div className="dashboard-content">{children}</div>
       </main>
     </div>
   );

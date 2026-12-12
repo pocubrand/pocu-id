@@ -3,6 +3,7 @@ import {useEffect} from 'react';
 import {useRouter} from 'next/navigation';
 import {AuthCard} from '@/features/auth/AuthCard';
 import {getSupabaseBrowser} from '@/lib/supabase-browser';
+import {recordPocuIdLogin} from '@/lib/pocu-id-security';
 export default function LoginPage(){
  const router=useRouter();
  useEffect(()=>{
@@ -11,18 +12,18 @@ export default function LoginPage(){
   const url=new URL(window.location.href);
   const code=url.searchParams.get('code');
   if(code){
-   supabase.auth.exchangeCodeForSession(code).then(({error})=>{
+   supabase.auth.exchangeCodeForSession(code).then(async ({error})=>{
     if(!active)return;
     if(error)console.error('Pocu ID auth callback failed',error.message);
     window.history.replaceState({},document.title,window.location.pathname);
-    if(!error){const next=url.searchParams.get('next');const target=next&&next.startsWith('/pocu-id/oauth/consent/')?next:'/pocu-id/dashboard/';window.location.assign(new URL(target,window.location.origin).toString());}
+    if(!error){await recordPocuIdLogin();const next=url.searchParams.get('next');const target=next&&next.startsWith('/pocu-id/oauth/consent/')?next:'/pocu-id/dashboard/';window.location.assign(new URL(target,window.location.origin).toString());}
    });
   }else if(url.hash.includes('access_token=')||url.hash.includes('refresh_token=')){
-   supabase.auth.getSession().then(({data,error})=>{
+   supabase.auth.getSession().then(async ({data,error})=>{
     if(!active)return;
     if(error)console.error('Pocu ID auth callback failed',error.message);
     window.history.replaceState({},document.title,window.location.pathname);
-    if(data.session){const next=url.searchParams.get('next');const target=next&&next.startsWith('/pocu-id/oauth/consent/')?next:'/pocu-id/dashboard/';window.location.assign(new URL(target,window.location.origin).toString());}
+    if(data.session && !url.hash.includes('type=recovery')){await recordPocuIdLogin();const next=url.searchParams.get('next');const target=next&&next.startsWith('/pocu-id/oauth/consent/')?next:'/pocu-id/dashboard/';window.location.assign(new URL(target,window.location.origin).toString());}
    });
   }
   return()=>{active=false;};

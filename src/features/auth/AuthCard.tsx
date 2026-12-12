@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { PocuLogo } from '@/shared/ui/PocuLogo';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
+import { recordPocuIdLogin } from '@/lib/pocu-id-security';
 
 type Mode = 'login' | 'register';
 
@@ -26,7 +27,8 @@ export function AuthCard() {
     displayName: '',
   });
 
-  const goAfterAuth = () => {
+  const goAfterAuth = async () => {
+    await recordPocuIdLogin();
     const next = new URLSearchParams(window.location.search).get('next');
     if (next) {
       try {
@@ -134,7 +136,7 @@ export function AuthCard() {
           setMode('login');
           return;
         }
-        goAfterAuth();
+        await goAfterAuth();
         return;
       }
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
@@ -153,7 +155,7 @@ export function AuthCard() {
         return;
       }
       if (!data.session) throw new Error('Сессия не создана. Попробуйте войти ещё раз.');
-      goAfterAuth();
+      await goAfterAuth();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось связаться с Supabase.');
     } finally {
@@ -177,7 +179,7 @@ export function AuthCard() {
       setTwoFaToken(null);
       setMfaFactorId(null);
       setTwoFaCode('');
-      goAfterAuth();
+      await goAfterAuth();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Неверный код двухфакторной аутентификации.');
     } finally {

@@ -624,3 +624,78 @@ body {
   .dashboard-skeleton-stat { height: 5.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .dashboard-skeleton { animation: none; } }
+
+/* iOS-inspired floating liquid-glass navigation for mobile */
+@media (max-width: 1023px) {
+  .dashboard-mobile-header { border-bottom-color: rgba(255,255,255,.045); }
+  .dashboard-mobile-actions { display: flex; align-items: center; gap: .6rem; }
+  .dashboard-mobile-logout {
+    min-height: 2.25rem; padding: .45rem .8rem; border: 1px solid rgba(255,255,255,.1);
+    border-radius: 999px; color: rgba(226,230,245,.78); font-size: .7rem;
+    background: rgba(255,255,255,.045); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .dashboard-content { padding-bottom: calc(7.5rem + env(safe-area-inset-bottom)); }
+  .dashboard-tabbar {
+    position: fixed; z-index: 60; left: 12px; right: 12px;
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: stretch;
+    gap: 2px; min-height: 4.35rem; padding: .42rem .38rem;
+    border: 1px solid rgba(255,255,255,.19); border-radius: 1.55rem;
+    background:
+      linear-gradient(145deg, rgba(255,255,255,.16), rgba(255,255,255,.045) 42%, rgba(119,128,172,.09)),
+      rgba(18,22,39,.67);
+    -webkit-backdrop-filter: blur(32px) saturate(1.9);
+    backdrop-filter: blur(32px) saturate(1.9);
+    box-shadow: 0 16px 42px rgba(0,0,0,.32), 0 1px 0 rgba(255,255,255,.23) inset,
+      0 -1px 0 rgba(255,255,255,.055) inset;
+    isolation: isolate;
+  }
+  .dashboard-tabbar::before {
+    position: absolute; z-index: -1; content: ''; pointer-events: none;
+    inset: 1px 12% auto; height: 1px; border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+  }
+  .dashboard-tab-link {
+    position: relative; display: flex; min-width: 0; min-height: 3.35rem;
+    flex-direction: column; align-items: center; justify-content: center; gap: .28rem;
+    border: 1px solid transparent; border-radius: 1.12rem;
+    color: rgba(222,227,244,.68); text-decoration: none;
+    transition: color .22s ease, background .22s ease, border-color .22s ease, transform .22s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dashboard-tab-link:active { transform: scale(.94); }
+  .dashboard-tab-icon { display: grid; width: 1.8rem; height: 1.55rem; place-items: center; }
+  .dashboard-tab-icon svg { width: 1.22rem; height: 1.22rem; stroke-width: 1.8; }
+  .dashboard-tab-label {
+    display: block; max-width: 100%; overflow: hidden; padding-inline: .04rem;
+    font-size: clamp(.49rem, 1.75vw, .59rem); font-weight: 570; line-height: 1.05;
+    letter-spacing: -.015em; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .dashboard-tab-link.is-active {
+    color: #fff; border-color: rgba(194,181,255,.19);
+    background: linear-gradient(155deg, rgba(159,137,255,.25), rgba(112,151,232,.12));
+    box-shadow: 0 5px 16px rgba(0,0,0,.12), 0 1px 0 rgba(255,255,255,.12) inset;
+  }
+  .dashboard-tab-link.is-active .dashboard-tab-icon { color: #c4b5fd; filter: drop-shadow(0 0 7px rgba(171,151,255,.35)); }
+}
+@media (max-width: 380px) {
+  .dashboard-tabbar { left: 8px; right: 8px; gap: 0; padding-inline: .24rem; }
+  .dashboard-tab-label { font-size: .48rem; }
+  .dashboard-tab-icon svg { width: 1.12rem; height: 1.12rem; }
+}
+[data-theme="light"] .dashboard-tabbar {
+  border-color: rgba(255,255,255,.76);
+  background: linear-gradient(145deg, rgba(255,255,255,.82), rgba(248,249,255,.56)), rgba(246,247,252,.72);
+  box-shadow: 0 16px 42px rgba(48,55,82,.16), 0 1px 0 rgba(255,255,255,.95) inset, 0 -1px 0 rgba(255,255,255,.7) inset;
+}
+[data-theme="light"] .dashboard-tab-link { color: rgba(52,59,81,.72); }
+[data-theme="light"] .dashboard-tab-link.is-active {
+  color: #31245e; border-color: rgba(136,107,242,.18);
+  background: linear-gradient(155deg, rgba(154,133,255,.23), rgba(105,161,232,.12));
+  box-shadow: 0 4px 13px rgba(74,67,125,.09), 0 1px 0 rgba(255,255,255,.9) inset;
+}
+@media (prefers-reduced-motion: reduce) { .dashboard-tab-link { transition: none; } }
+
+@media (min-width: 1024px) { .dashboard-tabbar { display: none; } }
+
+.dashboard-tab-link:focus-visible { outline: 2px solid rgba(196,181,253,.95); outline-offset: 2px; }

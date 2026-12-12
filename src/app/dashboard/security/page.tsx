@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
+import { SessionsPanel } from '@/features/dashboard/SessionsPanel';
 
 type MfaFactor = { id: string; status: 'verified' | 'unverified' };
 
@@ -187,6 +188,8 @@ export default function SecurityPage() {
       <p className="mb-8 mt-2 text-sm text-[var(--color-pocu-muted)]">
         Пароль, двухфакторная защита и сеансы.
       </p>
+
+      <SessionsPanel />
 
       <section className="glass-card mb-5 !p-6">
         <h2 className="font-semibold">Двухфакторная аутентификация</h2>
