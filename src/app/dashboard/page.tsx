@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
+
+type ConnectedAppSummary = { id: string; app_slug: string; connected_at: string };
+type NotificationSummary = { id: string; title: string; body: string; created_at: string };
 
 type Profile = {
   id: string;
@@ -18,8 +22,8 @@ type Profile = {
 export default function DashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [apps, setApps] = useState<any[]>([]);
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const [apps, setApps] = useState<ConnectedAppSummary[]>([]);
+  const [notifications, setNotifications] = useState<NotificationSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -90,7 +94,7 @@ export default function DashboardPage() {
           <div className="dashboard-hero-orbit dashboard-hero-orbit-one" />
           <div className="dashboard-hero-orbit dashboard-hero-orbit-two" />
           <div className="dashboard-hero-avatar">
-            {profile.avatar_url ? <img src={profile.avatar_url} alt="" /> : <span>{initials}</span>}
+            {profile.avatar_url ? <Image src={profile.avatar_url} alt="" width={80} height={80} unoptimized /> : <span>{initials}</span>}
           </div>
           <div className="dashboard-hero-spark dashboard-hero-spark-one" />
           <div className="dashboard-hero-spark dashboard-hero-spark-two" />

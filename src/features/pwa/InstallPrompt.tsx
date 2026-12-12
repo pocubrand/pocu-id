@@ -19,10 +19,10 @@ export function InstallPrompt() {
     // На iOS Safari beforeinstallprompt не срабатывает — показываем свой баннер
     const isIOS =
       /iPad|iPhone|iPod/.test(navigator.userAgent) &&
-      !(window as any).MSStream;
+      !('MSStream' in window);
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as any).standalone === true;
+      ('standalone' in window.navigator && (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
 
     if (isStandalone) return;
     if (localStorage.getItem(STORAGE_KEY) === '1') return;

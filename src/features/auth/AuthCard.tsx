@@ -72,10 +72,6 @@ export function AuthCard() {
         setError(null);
       }
     });
-    setTwoFaToken(null);
-    setTwoFaCode('');
-    setError(null);
-    setFieldErrors({});
     return () => listener.subscription.unsubscribe();
   }, []);
 

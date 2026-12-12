@@ -1,7 +1,8 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { User } from '@supabase/supabase-js';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
 const APPLICATIONS: Record<string, { name: string; description: string }> = {
@@ -19,7 +20,8 @@ const PERMISSION_LABELS: Record<string, string> = {
 
 function ConsentContent() {
   const params = useSearchParams();
-  const [user, setUser] = useState<any>(null);
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -44,7 +46,7 @@ function ConsentContent() {
       if (!active) return;
       if (!data.user) {
         const next = window.location.pathname + window.location.search;
-        window.location.href = '/pocu-id/login/?next=' + encodeURIComponent(next);
+        router.push('/login/?next=' + encodeURIComponent(next));
       } else {
         setUser(data.user);
       }
@@ -52,7 +54,7 @@ function ConsentContent() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [router]);
 
   async function decide(allow: boolean) {
     if (!allow) {
@@ -111,7 +113,7 @@ function ConsentContent() {
       const { data: { session } } = await getSupabaseBrowser().auth.getSession();
       if (!session) {
         const next = window.location.pathname + window.location.search;
-        window.location.href = '/pocu-id/login/?next=' + encodeURIComponent(next);
+        router.push('/login/?next=' + encodeURIComponent(next));
         return;
       }
       const response = await fetch('https://tpkirrvhojtukzldalvj.supabase.co/functions/v1/pocu-id-oidc/authorize', {

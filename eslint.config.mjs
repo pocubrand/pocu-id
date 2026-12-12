@@ -12,6 +12,17 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated Prisma contracts and historical snapshots are not authored source.
+    "src/prisma/contract.d.ts",
+    "migrations/snapshots/**",
+    // Superseded API/component implementations retained for reference, not shipped.
+    "src/legacy-api/**",
+    "src/features/dashboard/AppsClient.tsx",
+    "src/features/dashboard/NotificationsClient.tsx",
+    "src/features/dashboard/SecurityClient.tsx",
+    "src/features/dashboard/SettingsClient.tsx",
+    "src/features/dashboard/Sidebar.tsx",
+    "src/features/dashboard/TwoFactorModal.tsx",
   ]),
 ]);
 

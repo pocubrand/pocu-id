@@ -1,5 +1,5 @@
 // src/lib/auth/totp.ts
-import { generateSecret as otpGenerateSecret, generateSync, verifySync, generateURI } from 'otplib';
+import { generateSecret as otpGenerateSecret, verifySync, generateURI } from 'otplib';
 import { randomBytes } from 'crypto';
 import { hashPassword, verifyPassword } from './password';
 

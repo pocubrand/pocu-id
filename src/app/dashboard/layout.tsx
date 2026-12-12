@@ -57,7 +57,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (loggingOut) return;
     setLoggingOut(true);
     await getSupabaseBrowser().auth.signOut();
-    window.location.href = '/pocu-id/login/';
+    router.replace('/login');
   }
 
   if (loading) {
