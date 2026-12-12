@@ -140,8 +140,8 @@ async function authorizePost(req: Request) {
     if (body.state) redirectTarget.searchParams.set("state", String(body.state));
     return json({ redirect_to: redirectTarget.toString() });
   }
-  const scopes = String(body.scope ?? "openid").split(/\s+/).filter(Boolean);
-  if (new Set(scopes).size !== scopes.length) return json({ error: "invalid_scope" }, 400);
+  // Supabase Auth adds "openid" automatically; normalize duplicate scopes defensively.
+  const scopes = [...new Set(String(body.scope ?? "openid").split(/\s+/).filter(Boolean))];
   if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400);
   const challenge = String(body.code_challenge ?? "");
   const method = String(body.code_challenge_method ?? "");
@@ -209,6 +209,15 @@ async function userinfo(req: Request) {
   if (!auth.startsWith("Bearer ")) return json({ error: "invalid_token" }, 401);
   const claims = await verifyAccessToken(auth.slice(7));
   if (!claims || claims.token_use !== "access") return json({ error: "invalid_token" }, 401);
+  const { data: connection, error: connectionError } = await admin
+    .from("pocu_id_connected_apps")
+    .select("id")
+    .eq("user_id", String(claims.sub))
+    .eq("app_slug", String(claims.aud))
+    .is("revoked_at", null)
+    .maybeSingle();
+  if (connectionError) throw connectionError;
+  if (!connection) return json({ error: "invalid_token" }, 401);
   const { data: user } = await admin.auth.admin.getUserById(String(claims.sub));
   if (!user.user) return json({ error: "invalid_token" }, 401);
   const { data: profile } = await admin.from("pocu_id_profiles").select("username,display_name,avatar_url,email_verified").eq("id", user.user.id).maybeSingle();
