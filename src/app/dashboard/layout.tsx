@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { PocuLogo } from '@/shared/ui/PocuLogo';
 import {
-  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon,
+  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon, XIcon,
 } from '@/shared/ui/icons';
 
 const nav = [
@@ -24,6 +24,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
@@ -121,22 +122,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div className="dashboard-content">{children}</div>
 
-        <nav className="dashboard-tabbar" aria-label="Мобильная навигация">
-          {nav.map(({ href, label, mobileLabel, icon: Icon }) => {
+        {moreOpen && (
+          <div className="dashboard-more-backdrop" onClick={() => setMoreOpen(false)}>
+            <nav className="dashboard-more-menu" aria-label="?????????????? ???????" onClick={(event) => event.stopPropagation()}>
+              {[nav[3], nav[4], nav[5]].map(({ href, label, icon: Icon }) => {
+                const active = pathname.startsWith(href);
+                return (
+                  <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={`dashboard-more-link ${active ? 'is-active' : ''}`}>
+                    <Icon /><span>{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        )}
+
+        <nav className="dashboard-tabbar" aria-label="????????? ?????????">
+          {[nav[0], nav[1], nav[2]].map(({ href, label, icon: Icon }) => {
             const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href);
             return (
-              <Link
-                key={href}
-                href={href}
-                aria-label={label}
-                aria-current={active ? 'page' : undefined}
-                className={`dashboard-tab-link ${active ? 'is-active' : ''}`}
-              >
+              <Link key={href} href={href} aria-label={label} aria-current={active ? 'page' : undefined} className={`dashboard-tab-link ${active ? 'is-active' : ''}`}>
                 <span className="dashboard-tab-icon"><Icon /></span>
-                <span className="dashboard-tab-label">{mobileLabel}</span>
               </Link>
             );
           })}
+          <button type="button" aria-label="???" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)} className={`dashboard-tab-link ${moreOpen || ['/dashboard/apps', '/dashboard/notifications', '/dashboard/settings'].some((path) => pathname.startsWith(path)) ? 'is-active' : ''}`}>
+            <span className="dashboard-tab-icon">{moreOpen ? <XIcon /> : <GridIcon />}</span>
+          </button>
         </nav>
       </main>
     </div>
