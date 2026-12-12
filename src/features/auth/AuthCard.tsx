@@ -177,8 +177,7 @@ export function AuthCard() {
       setTwoFaToken(null);
       setMfaFactorId(null);
       setTwoFaCode('');
-      router.push('/dashboard');
-      router.refresh();
+      goAfterAuth();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Неверный код двухфакторной аутентификации.');
     } finally {
@@ -283,7 +282,7 @@ export function AuthCard() {
                   autoFocus
                 />
                 <p className="mt-2 text-[11.5px] text-[var(--color-pocu-muted)]">
-                  Введите 6-значный код из аутентификатора или резервный код.
+                  Введите актуальный 6-значный код из приложения-аутентификатора.
                 </p>
               </div>
 
