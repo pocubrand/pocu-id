@@ -32,7 +32,12 @@ export default function SecurityPage() {
       const { data, error } = await supabase.auth.mfa.listFactors();
       if (!active) return;
       if (error) setMessage('Не удалось загрузить настройки 2FA. Попробуйте обновить страницу.');
-      setFactor(data?.totp?.find((item) => item.status === 'verified') ?? null);
+      const totpFactors = data?.totp as MfaFactor[] | undefined;
+      setFactor(
+        totpFactors?.find((item) => item.status === 'verified') ??
+        totpFactors?.find((item) => item.status === 'unverified') ??
+        null,
+      );
       setLoading(false);
     });
     return () => { active = false; };
@@ -126,7 +131,7 @@ export default function SecurityPage() {
     await unenrollFactor();
   }
 
-  async function unenrollFactor() {
+  async function unenrollFactor(successMessage = 'Двухфакторная защита отключена.') {
     if (!factor?.id) return;
     const { error } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
     if (error) {
@@ -135,7 +140,10 @@ export default function SecurityPage() {
       setFactor(null);
       setDisableChallengeId(null);
       setDisableCode('');
-      setMessage('Двухфакторная защита отключена.');
+      setQr('');
+      setSecret('');
+      setCode('');
+      setMessage(successMessage);
     }
     setBusy(false);
   }
@@ -185,7 +193,9 @@ export default function SecurityPage() {
         <p className="my-3 text-sm text-[var(--color-pocu-muted)]">
           {factor?.status === 'verified'
             ? 'Защита включена.'
-            : 'Добавьте второй фактор через приложение-аутентификатор.'}
+            : factor?.status === 'unverified'
+              ? 'Настройка 2FA была начата, но не завершена. Отсканируйте QR-код заново, начав настройку ещё раз.'
+              : 'Добавьте второй фактор через приложение-аутентификатор.'}
         </p>
 
         {!factor ? (
@@ -231,6 +241,23 @@ export default function SecurityPage() {
               {busy ? 'Проверяем…' : 'Отключить 2FA'}
             </button>
           )
+        ) : factor.status === 'unverified' && !qr ? (
+          <div className="space-y-3">
+            <p className="text-sm text-[var(--color-pocu-muted)]">
+              Старый QR-код больше недоступен. Удалите незавершённую настройку, чтобы создать новую.
+            </p>
+            <button
+              onClick={() => {
+                setBusy(true);
+                setMessage('');
+                void unenrollFactor('Незавершённая настройка удалена. Теперь можно настроить 2FA заново.');
+              }}
+              disabled={busy}
+              className="rounded-xl border border-red-500/30 px-4 py-2 text-xs text-red-300 disabled:opacity-50"
+            >
+              {busy ? 'Удаляем…' : 'Удалить незавершённую настройку'}
+            </button>
+          </div>
         ) : (
           <div className="space-y-3">
             {qr && (
