@@ -74,8 +74,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="dashboard-shell">
       <aside className="dashboard-sidebar">
         <Link href="/dashboard" className="dashboard-brand" aria-label="Pocu ID — главная">
-          <PocuLogo size={38} withText={false} />
-          <span className="dashboard-brand-copy"><strong>POCU ID</strong><small>Единый аккаунт</small></span>
+          <PocuLogo size={38} />
         </Link>
 
         <div className="dashboard-nav-caption">ЛИЧНЫЙ КАБИНЕТ</div>
