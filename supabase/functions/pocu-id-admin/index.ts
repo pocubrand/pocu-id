@@ -131,11 +131,7 @@ async function requestDeletion(userId: string) {
     .order("requested_at", { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
   if (!created) throw new Error("Deletion request was not created");
-  const { error: auditError } = await admin.from("pocu_id_admin_audit_log").insert({
-    actor_user_id: userId, target_user_id: userId, action: "deletion_request_created",
-    metadata: { request_id: created.id },
-  });
-  if (auditError) throw auditError;
+  // The database trigger creates the audit event in the same transaction as the request.
   return created;
 }
 async function cancelDeletion(userId: string) {
