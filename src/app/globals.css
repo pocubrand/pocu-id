@@ -700,3 +700,186 @@ body {
 @media (min-width: 1024px) { .dashboard-tabbar, .dashboard-more-backdrop, .dashboard-more-menu { display: none; } }
 
 .dashboard-tab-link:focus-visible { outline: 2px solid rgba(196,181,253,.95); outline-offset: 2px; }
+
+
+/* Pocu Music-inspired navigation: a floating glass rail with a moving active bubble. */
+.dashboard-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  display: flex;
+  min-height: 4.25rem;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding: 0 clamp(1.25rem, 3.3vw, 3.25rem);
+  border-bottom: 1px solid rgba(255,255,255,.055);
+  background: rgba(7,12,24,.58);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+.dashboard-topbar-brand { display: none; align-items: center; }
+.dashboard-topbar-actions { display: flex; align-items: center; gap: .65rem; }
+.dashboard-notifications-button {
+  position: relative;
+  display: grid;
+  width: 2.55rem;
+  height: 2.55rem;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 50%;
+  color: rgba(238,240,250,.78);
+  background: rgba(255,255,255,.045);
+  transition: color .2s ease, background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.dashboard-notifications-button:hover,
+.dashboard-notifications-button.is-active {
+  color: #fff;
+  border-color: rgba(170,151,255,.28);
+  background: rgba(136,107,242,.14);
+}
+.dashboard-notifications-button:active { transform: scale(.94); }
+.dashboard-notifications-button svg { width: 1.2rem; height: 1.2rem; }
+.dashboard-notification-badge {
+  position: absolute;
+  top: -.2rem;
+  right: -.25rem;
+  display: grid;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  place-items: center;
+  padding: 0 .22rem;
+  border: 2px solid #0b1020;
+  border-radius: 999px;
+  color: #fff;
+  background: #e45b79;
+  font-size: .58rem;
+  font-weight: 750;
+  line-height: 1;
+}
+.dashboard-topbar a:focus-visible,
+.dashboard-topbar button:focus-visible { outline: 2px solid rgba(196,181,253,.95); outline-offset: 3px; }
+
+@media (max-width: 1023px) {
+  .dashboard-topbar {
+    min-height: calc(4.25rem + env(safe-area-inset-top));
+    box-sizing: border-box;
+    justify-content: space-between;
+    padding: env(safe-area-inset-top) 1.15rem 0;
+    border-bottom-color: rgba(255,255,255,.07);
+    background: rgba(8,12,23,.72);
+    -webkit-backdrop-filter: saturate(180%) blur(28px);
+    backdrop-filter: saturate(180%) blur(28px);
+  }
+  .dashboard-topbar-brand { display: flex; }
+  .dashboard-topbar-actions { gap: .5rem; }
+  .dashboard-mobile-logout { padding: .55rem .65rem; color: var(--color-pocu-muted); font-size: .72rem; }
+  .dashboard-notifications-button { width: 2.45rem; height: 2.45rem; border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.055); }
+  .dashboard-notification-badge { border-color: rgba(23,29,44,.95); }
+  .dashboard-content { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+
+  .dashboard-tabbar {
+    --active-index: 0;
+    position: fixed;
+    z-index: 60;
+    left: 12px;
+    right: 12px;
+    bottom: calc(2px + env(safe-area-inset-bottom));
+    display: flex;
+    width: auto;
+    min-height: 62px;
+    height: 62px;
+    align-items: center;
+    gap: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255,255,255,.06);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    box-shadow: 0 16px 44px rgba(0,0,0,.48), inset 0 0 0 1px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.07);
+    transform: none;
+    isolation: isolate;
+    touch-action: manipulation;
+  }
+  .dashboard-tabbar::before { display: none; }
+  .dashboard-tab-bubble {
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: 8px;
+    width: calc((100% - 16px) / 4);
+    height: 42px;
+    border-radius: 999px;
+    pointer-events: none;
+    transform: translate3d(calc(var(--active-index) * 100%), -50%, 0);
+    background: rgba(255,255,255,.10);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(16px) saturate(180%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 3px 0 10px -4px rgba(255,45,85,.72), inset -3px 0 10px -4px rgba(45,170,255,.72), 0 6px 20px rgba(0,0,0,.38), 0 0 24px rgba(124,92,255,.2);
+    transition: transform .58s cubic-bezier(.2,.8,.2,1.18);
+    will-change: transform;
+  }
+  .dashboard-tab-link {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    place-items: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    color: rgba(255,255,255,.68);
+    background: transparent;
+    opacity: .78;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform .5s cubic-bezier(.2,.8,.2,1.12), color .25s ease, opacity .25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dashboard-tab-link:active { transform: scale(.9); }
+  .dashboard-tab-link.is-active {
+    color: #fff;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+  }
+  .dashboard-tab-icon { display: grid; width: 46px; height: 46px; place-items: center; }
+  .dashboard-tab-icon svg { width: 25px; height: 25px; stroke-width: 1.8; }
+  .dashboard-tab-link:focus-visible { outline: 2px solid rgba(196,181,253,.95); outline-offset: -2px; }
+  .dashboard-more-menu { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+[data-theme="light"] .dashboard-topbar {
+  border-color: rgba(15,18,32,.08);
+  background: rgba(255,255,255,.72);
+}
+[data-theme="light"] .dashboard-notifications-button {
+  color: rgba(45,50,68,.76);
+  border-color: rgba(15,18,32,.09);
+  background: rgba(15,18,32,.035);
+}
+[data-theme="light"] .dashboard-notifications-button:hover,
+[data-theme="light"] .dashboard-notifications-button.is-active {
+  color: #292044;
+  border-color: rgba(136,107,242,.22);
+  background: rgba(136,107,242,.1);
+}
+[data-theme="light"] .dashboard-notification-badge { border-color: #f5f5fa; }
+[data-theme="light"] .dashboard-tabbar {
+  background: rgba(255,255,255,.58);
+  box-shadow: 0 16px 44px rgba(30,35,55,.16), inset 0 0 0 1px rgba(255,255,255,.82), inset 0 1px 0 rgba(255,255,255,.9);
+}
+[data-theme="light"] .dashboard-tab-bubble {
+  background: rgba(255,255,255,.52);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.82), inset 3px 0 10px -4px rgba(255,45,85,.35), inset -3px 0 10px -4px rgba(45,170,255,.35), 0 6px 20px rgba(50,55,80,.12), 0 0 24px rgba(124,92,255,.12);
+}
+[data-theme="light"] .dashboard-tab-link { color: rgba(45,50,68,.68); }
+[data-theme="light"] .dashboard-tab-link.is-active { color: #25243b; }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tab-bubble, .dashboard-tab-link, .dashboard-notifications-button { transition: none; }
+}

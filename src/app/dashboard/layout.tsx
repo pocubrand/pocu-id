@@ -10,25 +10,47 @@ import {
 } from '@/shared/ui/icons';
 
 const nav = [
-  { href: '/dashboard', label: 'Обзор', mobileLabel: 'Главная', icon: HomeIcon },
-  { href: '/dashboard/profile', label: 'Профиль', mobileLabel: 'Профиль', icon: UserIcon },
-  { href: '/dashboard/security', label: 'Безопасность', mobileLabel: 'Защита', icon: ShieldIcon },
-  { href: '/dashboard/apps', label: 'Приложения', mobileLabel: 'Прилож.', icon: GridIcon },
-  { href: '/dashboard/notifications', label: 'Уведомления', mobileLabel: 'Увед.', icon: BellIcon },
-  { href: '/dashboard/settings', label: 'Настройки', mobileLabel: 'Настр.', icon: SettingsIcon },
+  { href: '/dashboard', label: 'Обзор', icon: HomeIcon },
+  { href: '/dashboard/profile', label: 'Профиль', icon: UserIcon },
+  { href: '/dashboard/security', label: 'Безопасность', icon: ShieldIcon },
+  { href: '/dashboard/apps', label: 'Приложения', icon: GridIcon },
+  { href: '/dashboard/settings', label: 'Настройки', icon: SettingsIcon },
 ];
+
+function normalizePath(path: string | null) {
+  if (!path) return '/';
+  let normalized = path;
+  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
+  return normalized || '/';
+}
+
+function routeIsActive(pathname: string, href: string) {
+  if (href === '/dashboard') return pathname === '/dashboard';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = normalizePath(usePathname());
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
     let active = true;
+
+    const refreshUnreadCount = async (userId: string) => {
+      const { count, error } = await supabase
+        .from('pocu_id_notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .is('read_at', null);
+      if (active && !error) setUnreadCount(count ?? 0);
+    };
+
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
       if (error || !data.session) {
@@ -37,20 +59,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
       setEmail(data.session.user.email ?? '');
       setLoading(false);
+      void refreshUnreadCount(data.session.user.id);
     });
+
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
-      if (!session) router.replace('/login');
-      else {
+      if (!session) {
+        setUnreadCount(0);
+        router.replace('/login');
+      } else {
         setEmail(session.user.email ?? '');
         setLoading(false);
+        void refreshUnreadCount(session.user.id);
       }
     });
+
     return () => {
       active = false;
       subscription.subscription.unsubscribe();
     };
-  }, [router]);
+  }, [router, pathname]);
 
   async function logout() {
     if (loggingOut) return;
@@ -63,6 +91,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
     router.replace('/login');
   }
+
+  const moreActive = ['/dashboard/apps', '/dashboard/settings'].some((path) => routeIsActive(pathname, path));
+  const activeTabIndex = pathname === '/dashboard/notifications' ? -1
+    : moreOpen || moreActive ? 3
+      : routeIsActive(pathname, '/dashboard/security') ? 2
+        : routeIsActive(pathname, '/dashboard/profile') ? 1 : 0;
 
   if (loading) {
     return (
@@ -84,9 +118,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="dashboard-nav-caption">ЛИЧНЫЙ КАБИНЕТ</div>
         <nav className="dashboard-nav" aria-label="Основная навигация">
           {nav.map(({ href, label, icon: Icon }) => {
-            const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+            const active = routeIsActive(pathname, href);
             return (
-              <Link key={href} href={href} className={`dashboard-nav-link ${active ? 'is-active' : ''}`}>
+              <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={`dashboard-nav-link ${active ? 'is-active' : ''}`}>
                 <Icon />
                 <span>{label}</span>
                 {active && <span className="dashboard-nav-indicator" />}
@@ -111,9 +145,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       </aside>
 
       <main className="dashboard-main">
-        <header className="dashboard-mobile-header">
-          <Link href="/dashboard" aria-label="Pocu ID — главная"><PocuLogo size={34} /></Link>
-          <div className="dashboard-mobile-actions">
+        <header className="dashboard-topbar">
+          <Link href="/dashboard" className="dashboard-topbar-brand" aria-label="Pocu ID — главная">
+            <PocuLogo size={34} />
+          </Link>
+          <div className="dashboard-topbar-actions">
+            <Link
+              href="/dashboard/notifications"
+              className={`dashboard-notifications-button ${pathname === '/dashboard/notifications' ? 'is-active' : ''}`}
+              aria-label={unreadCount > 0 ? `Уведомления, непрочитанных: ${unreadCount}` : 'Уведомления'}
+              aria-current={pathname === '/dashboard/notifications' ? 'page' : undefined}
+            >
+              <BellIcon size={20} />
+              {unreadCount > 0 && <span className="dashboard-notification-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+            </Link>
             <button onClick={logout} disabled={loggingOut} className="dashboard-mobile-logout">
               {loggingOut ? 'Выход…' : 'Выйти'}
             </button>
@@ -124,9 +169,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {moreOpen && (
           <div className="dashboard-more-backdrop" onClick={() => setMoreOpen(false)}>
-            <nav className="dashboard-more-menu" aria-label="?????????????? ???????" onClick={(event) => event.stopPropagation()}>
-              {[nav[3], nav[4], nav[5]].map(({ href, label, icon: Icon }) => {
-                const active = pathname.startsWith(href);
+            <nav className="dashboard-more-menu" aria-label="Дополнительные разделы" onClick={(event) => event.stopPropagation()}>
+              {[nav[3], nav[4]].map(({ href, label, icon: Icon }) => {
+                const active = routeIsActive(pathname, href);
                 return (
                   <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={`dashboard-more-link ${active ? 'is-active' : ''}`}>
                     <Icon /><span>{label}</span>
@@ -137,17 +182,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         )}
 
-        <nav className="dashboard-tabbar" aria-label="????????? ?????????">
+        <nav
+          className="dashboard-tabbar"
+          aria-label="Основная навигация"
+          style={{ '--active-index': activeTabIndex } as React.CSSProperties}
+        >
+          <span className="dashboard-tab-bubble" aria-hidden="true" style={{ opacity: activeTabIndex < 0 ? 0 : 1 }} />
           {[nav[0], nav[1], nav[2]].map(({ href, label, icon: Icon }) => {
-            const active = href === '/dashboard' ? pathname === href : pathname.startsWith(href);
+            const active = routeIsActive(pathname, href);
             return (
               <Link key={href} href={href} aria-label={label} aria-current={active ? 'page' : undefined} className={`dashboard-tab-link ${active ? 'is-active' : ''}`}>
-                <span className="dashboard-tab-icon"><Icon /></span>
+                <span className="dashboard-tab-icon"><Icon size={24} /></span>
               </Link>
             );
           })}
-          <button type="button" aria-label="???" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)} className={`dashboard-tab-link ${moreOpen || ['/dashboard/apps', '/dashboard/notifications', '/dashboard/settings'].some((path) => pathname.startsWith(path)) ? 'is-active' : ''}`}>
-            <span className="dashboard-tab-icon">{moreOpen ? <XIcon /> : <GridIcon />}</span>
+          <button type="button" aria-label="Дополнительные разделы" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)} className={`dashboard-tab-link ${moreActive || moreOpen ? 'is-active' : ''}`}>
+            <span className="dashboard-tab-icon">{moreOpen ? <XIcon size={24} /> : <GridIcon size={24} />}</span>
           </button>
         </nav>
       </main>
