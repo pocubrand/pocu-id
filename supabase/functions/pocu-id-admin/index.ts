@@ -6,7 +6,6 @@ const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-
 const allowedOrigins = new Set(["https://pocubrand.github.io", "http://localhost:3000"]);
 const corsHeaders = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && allowedOrigins.has(origin) ? origin : "https://pocubrand.github.io",
@@ -14,83 +13,75 @@ const corsHeaders = (origin: string | null) => ({
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin",
 });
-
 function json(body: unknown, status = 200, origin: string | null = null) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
-
-function decodePayload(token: string): Record<string, unknown> | null {
+type Claims = { aal?: string; sub?: string; iat?: number; amr?: { method?: string; timestamp?: number }[] };
+function decodePayload(token: string): Claims | null {
   try {
     const part = token.split(".")[1];
     if (!part) return null;
     const base64 = part.replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
     return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(padded), c => c.charCodeAt(0))));
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
-
-async function authenticate(req: Request, origin: string | null) {
+async function verifiedUser(req: Request, origin: string | null) {
   const header = req.headers.get("authorization") ?? "";
   if (!header.startsWith("Bearer ")) return { response: json({ error: "unauthorized" }, 401, origin) };
   const token = header.slice(7);
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) return { response: json({ error: "unauthorized" }, 401, origin) };
-  if (data.user.app_metadata?.pocu_role !== "admin") {
+  const claims = decodePayload(token);
+  if (!claims || claims.sub !== data.user.id) return { response: json({ error: "unauthorized" }, 401, origin) };
+  return { user: data.user, claims };
+}
+function isRecent(timestamp: number | undefined, seconds: number) {
+  return typeof timestamp === "number" && timestamp <= Math.floor(Date.now() / 1000) + 30 &&
+    Math.floor(Date.now() / 1000) - timestamp <= seconds;
+}
+async function authenticateAdmin(req: Request, origin: string | null) {
+  const auth = await verifiedUser(req, origin);
+  if ("response" in auth) return auth;
+  if (auth.user.app_metadata?.pocu_role !== "admin") {
     return { response: json({ error: "admin_required" }, 403, origin) };
   }
-  const claims = decodePayload(token);
-  if (claims?.aal !== "aal2") return { response: json({ error: "mfa_required" }, 403, origin) };
-  return { user: data.user };
+  if (auth.claims.aal !== "aal2") {
+    return { response: json({ error: "mfa_required" }, 403, origin) };
+  }
+  return auth;
 }
-
-async function countRows(table: string, configure?: (query: any) => any) {
-  let query = admin.from(table).select("*", { count: "exact", head: true });
-  if (configure) query = configure(query);
-  const { count, error } = await query;
+async function requireRecentDeletionAuth(userId: string, claims: Claims, origin: string | null) {
+  const { data: hasMfa, error } = await admin.rpc("pocu_id_has_verified_mfa", { p_user_id: userId });
   if (error) throw error;
-  return count ?? 0;
+  if (hasMfa) {
+    const totp = claims.amr?.find(item => item.method === "totp");
+    if (claims.aal !== "aal2" || !isRecent(totp?.timestamp, 5 * 60)) {
+      return json({ error: "reauthentication_required", message: "Подтвердите вход кодом из приложения-аутентификатора и повторите запрос." }, 403, origin);
+    }
+  } else {
+    const recentMethod = claims.amr?.find(item => ["password", "otp", "magiclink", "oauth"].includes(item.method ?? ""));
+    if (!isRecent(recentMethod?.timestamp, 10 * 60)) {
+      return json({ error: "reauthentication_required", message: "Сначала выйдите и войдите в Pocu ID заново, затем повторите запрос." }, 403, origin);
+    }
+  }
+  return null;
 }
-
 async function overview() {
-  const start = new Date();
+  const today = new Date();
+  const start = new Date(today);
   start.setUTCHours(0, 0, 0, 0);
-  const since = new Date(start.getTime() - 13 * 86400000).toISOString();
-  const [totalUsers, verifiedUsers, todayUsers, activeSessions, activeApps, pendingDeletions, recentProfiles, recentLogins, requestRows] = await Promise.all([
-    countRows("pocu_id_profiles"),
-    countRows("pocu_id_profiles", q => q.eq("email_verified", true)),
-    countRows("pocu_id_profiles", q => q.gte("created_at", start.toISOString())),
-    countRows("pocu_id_sessions", q => q.is("revoked_at", null)),
-    countRows("pocu_id_connected_apps", q => q.is("revoked_at", null)),
-    countRows("pocu_id_deletion_requests", q => q.not("status", "in", '("completed","cancelled")')),
-    admin.from("pocu_id_profiles").select("created_at").gte("created_at", since).order("created_at", { ascending: true }).limit(2000),
-    countRows("pocu_id_login_history", q => q.gte("created_at", since)),
-    admin.from("pocu_id_deletion_requests").select("status").limit(1000),
-  ]);
-  if (recentProfiles.error) throw recentProfiles.error;
-  if (requestRows.error) throw requestRows.error;
-  const growth = new Map<string, number>();
-  for (let i = 13; i >= 0; i--) {
-    const day = new Date(start.getTime() - i * 86400000).toISOString().slice(0, 10);
-    growth.set(day, 0);
-  }
-  for (const row of recentProfiles.data ?? []) {
-    const day = new Date(row.created_at).toISOString().slice(0, 10);
-    if (growth.has(day)) growth.set(day, (growth.get(day) ?? 0) + 1);
-  }
-  const deletionStatuses: Record<string, number> = {};
-  for (const row of requestRows.data ?? []) deletionStatuses[row.status] = (deletionStatuses[row.status] ?? 0) + 1;
-  return {
-    stats: { totalUsers, verifiedUsers, todayUsers, activeSessions, activeApps, pendingDeletions, recentLogins },
-    growth: [...growth].map(([date, users]) => ({ date, users })),
-    deletionStatuses,
-  };
+  const since = new Date(start.getTime() - 13 * 86400000);
+  const { data, error } = await admin.rpc("pocu_id_admin_overview", {
+    p_since: since.toISOString().slice(0, 10),
+    p_today: start.toISOString().slice(0, 10),
+  });
+  if (error) throw error;
+  return data;
 }
-
 async function listUsers(search: string) {
   let query = admin.from("pocu_id_profiles")
     .select("id,username,display_name,email,email_verified,created_at")
@@ -101,7 +92,6 @@ async function listUsers(search: string) {
   if (error) throw error;
   return data ?? [];
 }
-
 async function listDeletions() {
   const { data, error } = await admin.from("pocu_id_deletion_requests")
     .select("id,user_id,status,requested_at,updated_at,completed_at,failure_code")
@@ -117,13 +107,41 @@ async function listDeletions() {
   const byId = new Map(profiles.map(profile => [profile.id, profile]));
   return (data ?? []).map(row => ({ ...row, profile: row.user_id ? byId.get(row.user_id) ?? null : null }));
 }
-
 async function listAudit() {
   const { data, error } = await admin.from("pocu_id_admin_audit_log")
     .select("id,actor_user_id,target_user_id,action,metadata,created_at")
     .order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return data ?? [];
+}
+async function requestDeletion(userId: string) {
+  const { data: existing, error: existingError } = await admin.from("pocu_id_deletion_requests")
+    .select("id,status,requested_at").eq("user_id", userId)
+    .not("status", "in", '("completed","cancelled")')
+    .order("requested_at", { ascending: false }).limit(1).maybeSingle();
+  if (existingError) throw existingError;
+  if (existing) return existing;
+  const now = new Date().toISOString();
+  const { error: settingsError } = await admin.from("pocu_id_user_settings")
+    .upsert({ user_id: userId, delete_requested_at: now }, { onConflict: "user_id" });
+  if (settingsError) throw settingsError;
+  const { data: created, error } = await admin.from("pocu_id_deletion_requests")
+    .select("id,status,requested_at").eq("user_id", userId)
+    .not("status", "in", '("completed","cancelled")')
+    .order("requested_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!created) throw new Error("Deletion request was not created");
+  const { error: auditError } = await admin.from("pocu_id_admin_audit_log").insert({
+    actor_user_id: userId, target_user_id: userId, action: "deletion_request_created",
+    metadata: { request_id: created.id },
+  });
+  if (auditError) throw auditError;
+  return created;
+}
+async function cancelDeletion(userId: string) {
+  const { data, error } = await admin.rpc("pocu_id_cancel_account_deletion", { p_user_id: userId });
+  if (error) throw error;
+  return { cancelled: data === true };
 }
 
 Deno.serve(async (req: Request) => {
@@ -132,15 +150,31 @@ Deno.serve(async (req: Request) => {
   if (origin && !allowedOrigins.has(origin)) return json({ error: "origin_not_allowed" }, 403, origin);
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405, origin);
   try {
-    const auth = await authenticate(req, origin);
-    if ("response" in auth) return auth.response;
     const body = await req.json().catch(() => ({}));
-    switch (body?.action) {
+    const action = body?.action;
+    if (action === "request_deletion" || action === "cancel_deletion") {
+      const auth = await verifiedUser(req, origin);
+      if ("response" in auth) return auth.response;
+      const reauth = await requireRecentDeletionAuth(auth.user.id, auth.claims, origin);
+      if (reauth) return reauth;
+      if (action === "request_deletion") {
+        const request = await requestDeletion(auth.user.id);
+        return json({ request }, 200, origin);
+      }
+      return json(await cancelDeletion(auth.user.id), 200, origin);
+    }
+    const auth = await authenticateAdmin(req, origin);
+    if ("response" in auth) return auth.response;
+    switch (action) {
       case "overview": return json(await overview(), 200, origin);
       case "users": return json({ users: await listUsers(typeof body.search === "string" ? body.search : "") }, 200, origin);
       case "deletions": return json({ requests: await listDeletions() }, 200, origin);
       case "audit": return json({ events: await listAudit() }, 200, origin);
       case "update_deletion_status": {
+        const totp = auth.claims.amr?.find(item => item.method === "totp");
+        if (!isRecent(totp?.timestamp, 5 * 60)) {
+          return json({ error: "reauthentication_required" }, 403, origin);
+        }
         const requestId = typeof body.request_id === "string" ? body.request_id : "";
         const status = typeof body.status === "string" ? body.status : "";
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
@@ -149,7 +183,7 @@ Deno.serve(async (req: Request) => {
         const { data, error } = await admin.rpc("pocu_id_admin_update_deletion_status", {
           p_request_id: requestId, p_actor_user_id: auth.user.id, p_status: status,
         });
-        if (error) return json({ error: error.message }, 400, origin);
+        if (error) return json({ error: "invalid_status_transition" }, 400, origin);
         return json({ result: data?.[0] ?? null }, 200, origin);
       }
       default: return json({ error: "invalid_action" }, 400, origin);

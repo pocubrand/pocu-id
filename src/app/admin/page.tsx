@@ -39,16 +39,24 @@ export default function AdminPage() {
 
   const invoke = useCallback(async <T,>(action: string, extra: Record<string, unknown> = {}): Promise<T> => {
     const { data, error: invokeError } = await supabase.functions.invoke('pocu-id-admin', { body: { action, ...extra } });
-    if (invokeError) throw new Error(invokeError.message || 'Не удалось связаться с административным сервисом.');
-    if (data?.error) {
+    let payload: ({ error?: string; message?: string } & Record<string, unknown>) | null = data as ({ error?: string; message?: string } & Record<string, unknown>) | null;
+    if (invokeError) {
+      const context = (invokeError as { context?: unknown }).context;
+      if (context instanceof Response) {
+        try { payload = await context.clone().json(); } catch { /* use generic error below */ }
+      }
+    }
+    if (payload?.error) {
       const messages: Record<string, string> = {
         admin_required: 'Для этого аккаунта не назначены права администратора.',
         mfa_required: 'Для доступа к панели необходимо включить 2FA и пройти проверку.',
+        reauthentication_required: 'Для этого действия нужно заново подтвердить вход. Если включена 2FA, используйте приложение-аутентификатор.',
         unauthorized: 'Сессия истекла. Войдите в Pocu ID заново.',
       };
-      throw new Error(messages[data.error] || 'Административный сервис отклонил запрос.');
+      throw new Error(messages[payload.error] || 'Административный сервис отклонил запрос.');
     }
-    return data as T;
+    if (invokeError) throw new Error(invokeError.message || 'Не удалось связаться с административным сервисом.');
+    return payload as T;
   }, [supabase]);
 
   const loadOverview = useCallback(async () => setOverview(await invoke<Overview>('overview')), [invoke]);
