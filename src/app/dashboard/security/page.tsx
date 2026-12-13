@@ -169,6 +169,8 @@ export default function SecurityPage() {
   }
 
   async function logoutEverywhere() {
+    const confirmed = window.confirm('Выйти из Pocu ID на всех устройствах, включая это? Для повторного входа потребуется авторизация.');
+    if (!confirmed) return;
     setBusy(true);
     setMessage('');
     const { error } = await supabase.auth.signOut({ scope: 'global' });
@@ -321,16 +323,16 @@ export default function SecurityPage() {
       </section>
 
       <section className="glass-card !p-6">
-        <h2 className="font-semibold">Сеансы</h2>
+        <h2 className="font-semibold">Выход на всех устройствах</h2>
         <p className="my-3 text-sm text-[var(--color-pocu-muted)]">
-          Завершить все активные сеансы аккаунта на других устройствах.
+          Завершить все сеансы Pocu ID, включая текущее устройство. Для следующего входа потребуется авторизация заново.
         </p>
         <button
           onClick={logoutEverywhere}
           disabled={busy}
           className="rounded-xl border border-red-500/30 px-4 py-2 text-xs text-red-300 disabled:opacity-50"
         >
-          {busy ? 'Выполняем…' : 'Завершить все сеансы'}
+          {busy ? 'Выполняем…' : 'Выйти на всех устройствах'}
         </button>
       </section>
 

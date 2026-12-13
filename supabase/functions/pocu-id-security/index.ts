@@ -198,6 +198,30 @@ Deno.serve(async (req: Request) => {
       if (markError) throw markError;
     }
 
+    // Only the explicit post-login record action may create a new-login notice.
+    // The database unique key makes this safe across retries and concurrent calls.
+    if (action === "record") {
+      const { data: preferences, error: preferencesError } = await admin
+        .from("pocu_id_user_settings")
+        .select("security_notifications")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (preferencesError) throw preferencesError;
+
+      if (preferences?.security_notifications !== false) {
+        const { error: noticeError } = await admin
+          .from("pocu_id_notifications")
+          .upsert({
+            user_id: user.id,
+            type: "security",
+            title: "Новый вход в Pocu ID",
+            body: `В аккаунт выполнен вход с устройства ${deviceLabel(currentAuthSession.user_agent)}. Если это были не вы, проверьте активные сеансы и смените пароль.`,
+            dedupe_key: `new-login:${sessionId}`,
+          }, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+        if (noticeError) throw noticeError;
+      }
+    }
+
     // Record the authenticated current session idempotently. Using Auth's
     // created_at also backfills sessions that predate this feature without
     // pretending that the user signed in at the time the history was viewed.
