@@ -49,14 +49,15 @@ function deviceLabel(userAgent: string | null) {
   if (!userAgent) return "Неизвестное устройство";
   const os = /Windows/i.test(userAgent) ? "Windows"
     : /Android/i.test(userAgent) ? "Android"
-    : /iPhone|iPad|iOS/i.test(userAgent) ? "iOS"
+    : /iPhone|iPad|iPod|iOS/i.test(userAgent) ? "iOS"
     : /Mac OS|Macintosh/i.test(userAgent) ? "macOS"
     : /Linux/i.test(userAgent) ? "Linux"
     : "Устройство";
-  const browser = /Edg\//i.test(userAgent) ? "Edge"
-    : /Firefox\//i.test(userAgent) ? "Firefox"
-    : /Chrome\//i.test(userAgent) && !/Edg\//i.test(userAgent) ? "Chrome"
-    : /Safari\//i.test(userAgent) && !/Chrome\//i.test(userAgent) ? "Safari"
+  const browser = /Edg\//i.test(userAgent) || /EdgiOS/i.test(userAgent) ? "Edge"
+    : /FxiOS/i.test(userAgent) || /Firefox\//i.test(userAgent) ? "Firefox"
+    : /OPR\//i.test(userAgent) || /OPiOS/i.test(userAgent) ? "Opera"
+    : /CriOS/i.test(userAgent) || (/Chrome\//i.test(userAgent) && !/Edg/i.test(userAgent)) ? "Chrome"
+    : /Safari\//i.test(userAgent) ? "Safari"
     : "Браузер";
   return os + " · " + browser;
 }

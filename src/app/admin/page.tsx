@@ -12,6 +12,13 @@ type Overview = {
 };
 type AdminUser = { id: string; username: string; display_name: string | null; email: string | null; email_verified: boolean; created_at: string };
 type DeletionRequest = { id: string; user_id: string | null; status: string; requested_at: string; updated_at: string; completed_at: string | null; failure_code: string | null; profile: { id: string; username: string; display_name: string | null; email: string | null } | null };
+type DeletionPreflight = {
+  request: { id: string; status: string };
+  checks: { accountExists: boolean; requestInReview: boolean; authSessionsToRevoke: number; activeConnectedApps: number; activePocuMusicConnections: string[]; pendingAuthorizationCodes: number; avatarObjects: number };
+  canProceed: boolean;
+  blockers: string[];
+  note: string;
+};
 type AuditEvent = { id: string; actor_user_id: string | null; target_user_id: string | null; action: string; metadata: Record<string, unknown>; created_at: string };
 
 const labels: Record<string, string> = { requested: 'Новый запрос', reviewing: 'На проверке', processing: 'В обработке', awaiting_pocu_music: 'Ожидает Pocu Music', failed: 'Требует внимания', cancelled: 'Отменён', completed: 'Завершён' };
@@ -34,6 +41,8 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
+  const [preflightBusyId, setPreflightBusyId] = useState('');
+  const [preflights, setPreflights] = useState<Record<string, DeletionPreflight>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -90,6 +99,16 @@ export default function AdminPage() {
       setNotice('Статус запроса обновлён, действие записано в журнал.');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось обновить статус.'); }
     finally { setBusyId(''); }
+  }
+
+  async function runDeletionPreflight(request: DeletionRequest) {
+    setPreflightBusyId(request.id); setError(''); setNotice('');
+    try {
+      const result = await invoke<{ preflight: DeletionPreflight }>('deletion_preflight', { request_id: request.id });
+      setPreflights(current => ({ ...current, [request.id]: result.preflight }));
+      setNotice('Проверка завершена. Никакие данные не изменялись.');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось проверить запрос.'); }
+    finally { setPreflightBusyId(''); }
   }
 
   const maxGrowth = useMemo(() => Math.max(1, ...(overview?.growth.map(item => item.users) ?? [1])), [overview]);
@@ -151,6 +170,16 @@ export default function AdminPage() {
               <div className="admin-deletion-main"><div className="admin-deletion-user"><strong>{request.profile?.display_name || request.profile?.username || 'Аккаунт удалён'}</strong><span>{request.profile?.email || 'Профиль больше недоступен'}</span></div><span className={`admin-status-pill ${tones[request.status] || 'admin-status-muted'}`}>{labels[request.status] || request.status}</span></div>
               <div className="admin-deletion-meta"><span>Запрошено: {dateLabel(request.requested_at)}</span><span>ID: <code>{shortId(request.user_id)}</code></span><span>Обновлено: {dateLabel(request.updated_at)}</span></div>
               {request.failure_code && <p className="admin-failure-note">Код ошибки: {request.failure_code}</p>}
+              {request.user_id && <div className="admin-actions"><button type="button" disabled={preflightBusyId === request.id} onClick={() => void runDeletionPreflight(request)}>{preflightBusyId === request.id ? 'Проверяем…' : 'Проверить готовность'}</button></div>}
+              {preflights[request.id] && <div className="admin-note">
+                <strong>{preflights[request.id].canProceed ? 'Предварительные проверки пройдены' : 'Есть условия для обработки'}</strong>
+                <div>Аккаунт существует: {preflights[request.id].checks.accountExists ? 'да' : 'нет'} · Статус «На проверке»: {preflights[request.id].checks.requestInReview ? 'да' : 'нет'}</div>
+                <div>Сеансы для отзыва: {preflights[request.id].checks.authSessionsToRevoke} · Подключённые приложения: {preflights[request.id].checks.activeConnectedApps}</div>
+                <div>Ожидающие OAuth-коды: {preflights[request.id].checks.pendingAuthorizationCodes} · Файлы аватаров: {preflights[request.id].checks.avatarObjects}</div>
+                {preflights[request.id].checks.activePocuMusicConnections.length > 0 && <div>Подключение Pocu Music требует отдельного согласованного процесса.</div>}
+                {preflights[request.id].blockers.length > 0 && <div>Блокирующие условия: {preflights[request.id].blockers.join(', ')}</div>}
+                <small>{preflights[request.id].note}</small>
+              </div>}
               {!!transitions[request.status]?.length && <div className="admin-actions">{transitions[request.status].map(next => <button key={next} type="button" disabled={busyId === request.id} onClick={() => void changeStatus(request, next)}>{busyId === request.id ? 'Сохраняем…' : labels[next]}</button>)}</div>}
             </article>)}
             {!deletions.length && <div className="admin-empty">Запросов на удаление пока нет.</div>}</div>
