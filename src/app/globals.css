@@ -883,3 +883,15 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .dashboard-tab-bubble, .dashboard-tab-link, .dashboard-notifications-button { transition: none; }
 }
+
+
+/* Match Pocu Music's compact rounded rail and spring-loaded active state. */
+@media (max-width: 1023px) {
+  .dashboard-tabbar { border-radius: 24px; }
+  .dashboard-tab-link {
+    opacity: .62;
+    transition: transform .5s cubic-bezier(.22,1.15,.36,1), color .25s ease, opacity .25s ease;
+  }
+  .dashboard-tab-bubble { transition: transform .58s cubic-bezier(.2,1.35,.4,1), opacity .2s ease; }
+  .dashboard-tab-link.is-active { opacity: 1; }
+}
