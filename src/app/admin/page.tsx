@@ -14,7 +14,7 @@ type AdminUser = { id: string; username: string; display_name: string | null; em
 type DeletionRequest = { id: string; user_id: string | null; status: string; requested_at: string; updated_at: string; completed_at: string | null; failure_code: string | null; profile: { id: string; username: string; display_name: string | null; email: string | null } | null };
 type DeletionPreflight = {
   request: { id: string; status: string };
-  checks: { accountExists: boolean; requestInReview: boolean; authSessionsToRevoke: number; activeConnectedApps: number; activePocuMusicConnections: string[]; pendingAuthorizationCodes: number; avatarObjects: number };
+  checks: { accountExists: boolean; requestInReview: boolean; authSessionsToRevoke: number; pocuIdSessionsToRevoke: number; activeConnectedApps: number; activePocuMusicConnections: string[]; pendingAuthorizationCodes: number; avatarObjects: number };
   canProceed: boolean;
   blockers: string[];
   note: string;
@@ -184,7 +184,8 @@ export default function AdminPage() {
               {preflights[request.id] && <div className="admin-note">
                 <strong>{preflights[request.id].canProceed ? 'Предварительные проверки пройдены' : 'Есть условия для обработки'}</strong>
                 <div>Аккаунт существует: {preflights[request.id].checks.accountExists ? 'да' : 'нет'} · Статус «На проверке»: {preflights[request.id].checks.requestInReview ? 'да' : 'нет'}</div>
-                <div>Сеансы для отзыва: {preflights[request.id].checks.authSessionsToRevoke} · Подключённые приложения: {preflights[request.id].checks.activeConnectedApps}</div>
+                <div>Сеансы Supabase Auth: {preflights[request.id].checks.authSessionsToRevoke} · Сеансы Pocu ID: {preflights[request.id].checks.pocuIdSessionsToRevoke}</div>
+                <div>Подключённые приложения: {preflights[request.id].checks.activeConnectedApps}</div>
                 <div>Ожидающие OAuth-коды: {preflights[request.id].checks.pendingAuthorizationCodes} · Файлы аватаров: {preflights[request.id].checks.avatarObjects}</div>
                 {preflights[request.id].checks.activePocuMusicConnections.length > 0 && <div>Подключение Pocu Music требует отдельного согласованного процесса.</div>}
                 {preflights[request.id].blockers.length > 0 && <div>Блокирующие условия: {preflights[request.id].blockers.join(', ')}</div>}

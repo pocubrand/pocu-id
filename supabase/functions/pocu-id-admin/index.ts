@@ -139,23 +139,25 @@ async function deletionPreflight(requestId: string) {
   if (requestError) throw requestError;
   if (!request) return {
     request: { id: requestId, status: "not_found" },
-    checks: { accountExists: false, requestInReview: false, authSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
+    checks: { accountExists: false, requestInReview: false, authSessionsToRevoke: 0, pocuIdSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
     canProceed: false,
     blockers: ["request_not_found"],
     note: "Запрос не найден. Проверка не изменила данные.",
   };
   if (!request.user_id) return {
     request: { id: request.id, status: request.status },
-    checks: { accountExists: false, requestInReview: request.status === "reviewing", authSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
+    checks: { accountExists: false, requestInReview: request.status === "reviewing", authSessionsToRevoke: 0, pocuIdSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
     canProceed: false,
     blockers: ["account_reference_missing"],
     note: "У запроса больше нет связи с аккаунтом. Проверка не изменила данные.",
   };
   const userId = request.user_id;
 
-  const [userResult, sessionsResult, appsResult, codesResult, avatarObjects] = await Promise.all([
+  const [userResult, sessionsResult, pocuIdSessionsResult, appsResult, codesResult, avatarObjects] = await Promise.all([
     admin.auth.admin.getUserById(userId),
     admin.rpc("pocu_id_security_list_auth_sessions", { p_user_id: userId }),
+    admin.from("pocu_id_sessions").select("id", { count: "exact", head: true })
+      .eq("user_id", userId).is("revoked_at", null),
     admin.from("pocu_id_connected_apps").select("app_slug,scopes,connected_at,revoked_at")
       .eq("user_id", userId).is("revoked_at", null),
     admin.from("pocu_id_authorization_codes").select("code_hash", { count: "exact", head: true })
@@ -164,6 +166,7 @@ async function deletionPreflight(requestId: string) {
   ]);
   if (userResult.error && userResult.error.status !== 404) throw userResult.error;
   if (sessionsResult.error) throw sessionsResult.error;
+  if (pocuIdSessionsResult.error) throw pocuIdSessionsResult.error;
   if (appsResult.error) throw appsResult.error;
   if (codesResult.error) throw codesResult.error;
 
@@ -175,6 +178,7 @@ async function deletionPreflight(requestId: string) {
     accountExists: userExists,
     requestInReview: statusReady,
     authSessionsToRevoke: sessionsResult.data?.length ?? 0,
+    pocuIdSessionsToRevoke: pocuIdSessionsResult.count ?? 0,
     activeConnectedApps: activeApps.length,
     activePocuMusicConnections: musicApps.map(app => app.app_slug),
     pendingAuthorizationCodes: codesResult.count ?? 0,
@@ -185,6 +189,7 @@ async function deletionPreflight(requestId: string) {
     checks,
     canProceed: userExists && statusReady &&
       (sessionsResult.data?.length ?? 0) === 0 &&
+      (pocuIdSessionsResult.count ?? 0) === 0 &&
       activeApps.length === 0 &&
       (codesResult.count ?? 0) === 0 &&
       avatarObjects === 0,
@@ -192,6 +197,7 @@ async function deletionPreflight(requestId: string) {
       ...(!userExists ? ["account_not_found"] : []),
       ...(!statusReady ? ["request_must_be_in_review"] : []),
       ...((sessionsResult.data?.length ?? 0) > 0 ? ["auth_sessions_must_be_revoked"] : []),
+      ...((pocuIdSessionsResult.count ?? 0) > 0 ? ["pocu_id_sessions_must_be_revoked"] : []),
       ...(activeApps.length > 0 ? ["connected_apps_must_be_revoked"] : []),
       ...(musicApps.length > 0 ? ["pocu_music_handshake_required"] : []),
       ...((codesResult.count ?? 0) > 0 ? ["pending_authorization_codes_must_expire_or_be_revoked"] : []),
