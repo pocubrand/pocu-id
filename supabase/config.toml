@@ -8,3 +8,6 @@ verify_jwt = false
 
 [functions.pocu-id-security]
 verify_jwt = true
+
+[functions.pocu-id-admin]
+verify_jwt = true
