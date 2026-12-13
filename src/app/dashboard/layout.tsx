@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { PocuLogo } from '@/shared/ui/PocuLogo';
 import {
-  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon, XIcon,
+  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon,
 } from '@/shared/ui/icons';
 
 const nav = [
@@ -34,7 +34,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -101,11 +100,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.replace('/login');
   }
 
-  const moreActive = routeIsActive(pathname, '/dashboard/apps');
   const activeTabIndex = pathname === '/dashboard/notifications' ? -1
-    : moreOpen || moreActive ? 3
-      : routeIsActive(pathname, '/dashboard/security') ? 2
-        : routeIsActive(pathname, '/dashboard/profile') ? 1 : 0;
+    : nav.findIndex(({ href }) => routeIsActive(pathname, href));
 
   if (loading) {
     return (
@@ -184,28 +180,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div className="dashboard-content">{children}</div>
 
-        {moreOpen && (
-          <div className="dashboard-more-backdrop" onClick={() => setMoreOpen(false)}>
-            <nav className="dashboard-more-menu" aria-label="Дополнительные разделы" onClick={(event) => event.stopPropagation()}>
-              {[nav[3]].map(({ href, label, icon: Icon }) => {
-                const active = routeIsActive(pathname, href);
-                return (
-                  <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={`dashboard-more-link ${active ? 'is-active' : ''}`}>
-                    <Icon /><span>{label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
-        )}
-
         <nav
           className="dashboard-tabbar"
           aria-label="Основная навигация"
           style={{ '--active-index': activeTabIndex } as React.CSSProperties}
         >
           <span className="dashboard-tab-bubble" aria-hidden="true" style={{ opacity: activeTabIndex < 0 ? 0 : 1 }} />
-          {[nav[0], nav[1], nav[2]].map(({ href, label, icon: Icon }) => {
+          {nav.map(({ href, label, icon: Icon }) => {
             const active = routeIsActive(pathname, href);
             return (
               <Link key={href} href={href} aria-label={label} aria-current={active ? 'page' : undefined} className={`dashboard-tab-link ${active ? 'is-active' : ''}`}>
@@ -213,9 +194,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Link>
             );
           })}
-          <button type="button" aria-label="Дополнительные разделы" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)} className={`dashboard-tab-link ${moreActive || moreOpen ? 'is-active' : ''}`}>
-            <span className="dashboard-tab-icon">{moreOpen ? <XIcon size={24} /> : <GridIcon size={24} />}</span>
-          </button>
         </nav>
       </main>
     </div>
