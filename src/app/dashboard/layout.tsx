@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 import { PocuLogo } from '@/shared/ui/PocuLogo';
 import {
-  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon,
+  HomeIcon, UserIcon, ShieldIcon, GridIcon, BellIcon, SettingsIcon, LogOutIcon, ChevronRightIcon,
 } from '@/shared/ui/icons';
 
 const nav = [
@@ -15,6 +15,7 @@ const nav = [
   { href: '/dashboard/security', label: 'Безопасность', icon: ShieldIcon },
   { href: '/dashboard/apps', label: 'Приложения', icon: GridIcon },
 ];
+const desktopNav = [nav[0], nav[3], nav[2]];
 
 function normalizePath(path: string | null) {
   if (!path) return '/';
@@ -28,11 +29,25 @@ function routeIsActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+const SIDEBAR_COLLAPSED_KEY = 'pocu-id-sidebar-collapsed';
+function getSidebarCollapsedSnapshot() {
+  try { return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true'; }
+  catch { return false; }
+}
+function subscribeSidebarCollapsed(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  window.addEventListener('pocu-sidebar-state-change', onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener('pocu-sidebar-state-change', onChange);
+  };
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = normalizePath(usePathname());
-  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(true);
+  const sidebarCollapsed = useSyncExternalStore(subscribeSidebarCollapsed, getSidebarCollapsedSnapshot, () => false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -63,7 +78,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         return;
       }
       currentUserId = data.session.user.id;
-      setEmail(data.session.user.email ?? '');
       setIsAdmin(data.session.user.app_metadata?.pocu_role === 'admin');
       setLoading(false);
       void refreshUnreadCount(currentUserId);
@@ -78,7 +92,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         router.replace('/login');
       } else {
         currentUserId = session.user.id;
-        setEmail(session.user.email ?? '');
         setIsAdmin(session.user.app_metadata?.pocu_role === 'admin');
         setLoading(false);
         void refreshUnreadCount(currentUserId);
@@ -91,6 +104,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       subscription.subscription.unsubscribe();
     };
   }, [router, pathname]);
+
+  function toggleSidebar() {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(!sidebarCollapsed));
+      window.dispatchEvent(new Event('pocu-sidebar-state-change'));
+    } catch { /* local storage may be unavailable */ }
+  }
 
   async function logout() {
     if (loggingOut) return;
@@ -118,18 +138,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="dashboard-shell">
+    <div className={`dashboard-shell ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
       <aside className="dashboard-sidebar">
-        <Link href="/dashboard" className="dashboard-brand" aria-label="Pocu ID — главная">
-          <PocuLogo size={38} />
-        </Link>
+        <div className="dashboard-brand-row">
+          <Link href="/dashboard" className="dashboard-brand" aria-label="Pocu ID — главная">
+            <PocuLogo size={38} />
+          </Link>
+          <button type="button" className="dashboard-sidebar-toggle" onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+            aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}>
+            <ChevronRightIcon className={!sidebarCollapsed ? 'is-expanded' : ''} />
+          </button>
+        </div>
 
         <div className="dashboard-nav-caption">ЛИЧНЫЙ КАБИНЕТ</div>
         <nav className="dashboard-nav" aria-label="Основная навигация">
-          {nav.map(({ href, label, icon: Icon }) => {
+          {desktopNav.map(({ href, label, icon: Icon }) => {
             const active = routeIsActive(pathname, href);
             return (
-              <Link key={href} href={href} aria-current={active ? 'page' : undefined} className={`dashboard-nav-link ${active ? 'is-active' : ''}`}>
+              <Link key={href} href={href} aria-label={label} title={label} aria-current={active ? 'page' : undefined} className={`dashboard-nav-link ${active ? 'is-active' : ''}`}>
                 <Icon />
                 <span>{label}</span>
                 {active && <span className="dashboard-nav-indicator" />}
@@ -137,7 +164,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             );
           })}
           {isAdmin && (
-            <Link href="/admin/" className={`dashboard-nav-link ${routeIsActive(pathname, '/admin') ? 'is-active' : ''}`}>
+            <Link href="/admin/" aria-label="Администрирование" title="Администрирование" className={`dashboard-nav-link ${routeIsActive(pathname, '/admin') ? 'is-active' : ''}`}>
               <ShieldIcon />
               <span>Администрирование</span>
             </Link>
@@ -145,17 +172,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </nav>
 
         <div className="dashboard-sidebar-bottom">
-          <div className="dashboard-account">
-            <div className="dashboard-account-avatar">{email.slice(0, 1).toUpperCase() || 'P'}</div>
-            <div className="dashboard-account-copy">
-              <strong>Ваш аккаунт</strong>
-              <span title={email}>{email}</span>
-            </div>
-          </div>
-          <button onClick={logout} disabled={loggingOut} className="dashboard-logout">
-            <LogOutIcon />
-            <span>{loggingOut ? 'Выходим…' : 'Выйти из аккаунта'}</span>
-          </button>
+          <Link href="/dashboard/profile" aria-label="Профиль" title="Профиль" aria-current={routeIsActive(pathname, '/dashboard/profile') ? 'page' : undefined}
+            className={`dashboard-nav-link dashboard-profile-nav-link ${routeIsActive(pathname, '/dashboard/profile') ? 'is-active' : ''}`}>
+            <UserIcon />
+            <span>Профиль</span>
+            {routeIsActive(pathname, '/dashboard/profile') && <span className="dashboard-nav-indicator" />}
+          </Link>
         </div>
       </aside>
 
@@ -183,8 +205,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <SettingsIcon size={20} />
             </Link>
-            <button onClick={logout} disabled={loggingOut} className="dashboard-mobile-logout">
-              {loggingOut ? 'Выход…' : 'Выйти'}
+            <button onClick={logout} disabled={loggingOut} className="dashboard-mobile-logout"
+              aria-label={loggingOut ? 'Выполняется выход' : 'Выйти из аккаунта'}
+              title={loggingOut ? 'Выполняется выход' : 'Выйти из аккаунта'}>
+              <LogOutIcon size={20} />
             </button>
           </div>
         </header>

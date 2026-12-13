@@ -70,6 +70,71 @@ async function requireRecentDeletionAuth(userId: string, claims: Claims, origin:
   }
   return null;
 }
+const POCU_ID_ISSUER = "https://pocubrand.github.io/pocu-id/";
+const POCU_MUSIC_DELETION_URL = "https://klxfjojwhnxoushohzao.supabase.co/functions/v1/pocu-music-account-deletion";
+const POCU_MUSIC_DELETION_AUDIENCE = "pocu-music-account-deletion";
+
+function encodeBase64Url(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+async function createPocuMusicDeletionAssertion(userId: string, requestId: string) {
+  const { data: signing, error } = await admin.from("pocu_id_oidc_signing_keys")
+    .select("key_id,private_key_pem").eq("key_id", "pocu-id-rs256-1").maybeSingle();
+  if (error) throw error;
+  if (!signing) throw new Error("pocu_id_signing_key_unavailable");
+  const pem = signing.private_key_pem.replace(/-----[^-]+-----/g, "").replace(/\s/g, "");
+  const pkcs8 = Uint8Array.from(atob(pem), char => char.charCodeAt(0));
+  const key = await crypto.subtle.importKey(
+    "pkcs8", pkcs8, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"],
+  );
+  const now = Math.floor(Date.now() / 1000);
+  const header = encodeBase64Url(new TextEncoder().encode(JSON.stringify({
+    alg: "RS256", typ: "JWT", kid: signing.key_id,
+  })));
+  const claims = encodeBase64Url(new TextEncoder().encode(JSON.stringify({
+    iss: POCU_ID_ISSUER,
+    sub: userId,
+    aud: POCU_MUSIC_DELETION_AUDIENCE,
+    iat: now,
+    exp: now + 300,
+    jti: requestId,
+    request_id: requestId,
+    pocu_action: "account_deletion",
+  })));
+  const input = header + "." + claims;
+  const signature = new Uint8Array(await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(input),
+  ));
+  return input + "." + encodeBase64Url(signature);
+}
+
+async function deletePocuMusicAccount(userId: string, requestId: string) {
+  const { data: musicConnections, error: connectionsError } = await admin.from("pocu_id_connected_apps")
+    .select("id").eq("user_id", userId).ilike("app_slug", "%music%").limit(10);
+  if (connectionsError) throw connectionsError;
+  const hadMusicConnection = (musicConnections?.length ?? 0) > 0;
+  const assertion = await createPocuMusicDeletionAssertion(userId, requestId);
+  const response = await fetch(POCU_MUSIC_DELETION_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify({ assertion }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || payload?.result?.deleted !== true) {
+    throw new Error("pocu_music_deletion_unconfirmed:" + String(payload?.code ?? response.status));
+  }
+  if (hadMusicConnection && payload?.result?.linked !== true) {
+    throw new Error("pocu_music_identity_not_found");
+  }
+  const { error } = await admin.from("pocu_id_connected_apps")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("user_id", userId).ilike("app_slug", "%music%").is("revoked_at", null);
+  if (error) throw error;
+  return payload.result as Record<string, unknown>;
+}
+
 async function overview() {
   const today = new Date();
   const start = new Date(today);
@@ -190,14 +255,28 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
       removedAvatarObjects: number;
       preservedPocuMusicConnections: string[];
     };
+    let musicDeletion: Record<string, unknown> | null = null;
+    try {
+      musicDeletion = await deletePocuMusicAccount(userId, requestId);
+    } catch (error) {
+      console.error("Pocu Music deletion handshake failed", { requestId, error });
+      return { prepared: false, blockers: ["pocu_music_deletion_failed"], note: "Pocu Music не подтвердил удаление. Аккаунт Pocu ID пока не удаляется; повторите подготовку после восстановления связи." };
+    }
+    const { error: musicAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
+      actor_user_id: actorUserId,
+      target_user_id: userId,
+      action: musicDeletion?.linked === true ? "pocu_music_account_deleted" : "pocu_music_deletion_checked",
+      metadata: { request_id: requestId, ...(musicDeletion ?? {}) },
+    });
+    if (musicAuditError) throw musicAuditError;
+    const updatedCleanup = { ...cleanup, preservedPocuMusicConnections: [] };
     return {
       prepared: true,
-      cleanup,
-      blockers: cleanup.preservedPocuMusicConnections.length ? ["pocu_music_handshake_required"] : [],
+      cleanup: updatedCleanup,
+      musicDeletion,
+      blockers: [],
       preflight: await deletionPreflight(requestId),
-      note: cleanup.preservedPocuMusicConnections.length
-        ? "Pocu ID cleanup was already completed; Pocu Music remains preserved for a separate approved handshake."
-        : "Pocu ID cleanup was already completed. The account itself has not been deleted.",
+      note: "Pocu ID cleanup and the Pocu Music deletion handshake are complete. The Pocu ID account itself has not yet been deleted.",
     };
   }
 
@@ -258,14 +337,30 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
     removedAvatarObjects += data?.length ?? batch.length;
   }
 
+  let musicDeletion: Record<string, unknown> | null = null;
+  try {
+    musicDeletion = await deletePocuMusicAccount(userId, requestId);
+  } catch (error) {
+    console.error("Pocu Music deletion handshake failed", { requestId, error });
+    return { prepared: false, blockers: ["pocu_music_deletion_failed"], note: "Pocu Music не подтвердил удаление. Аккаунт Pocu ID пока не удаляется; повторите подготовку после восстановления связи." };
+  }
+
   const cleanup = {
     revokedAuthSessions,
     revokedPocuIdSessions: pocuSessions?.length ?? 0,
-    revokedConnectedApps,
+    revokedConnectedApps: revokedConnectedApps + musicApps.length,
     invalidatedAuthorizationCodes: invalidatedCodes?.length ?? 0,
     removedAvatarObjects,
-    preservedPocuMusicConnections: musicApps.map(app => app.app_slug),
+    preservedPocuMusicConnections: [],
+    musicDeletion,
   };
+  const { error: musicAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
+    actor_user_id: actorUserId,
+    target_user_id: userId,
+    action: musicDeletion?.linked === true ? "pocu_music_account_deleted" : "pocu_music_deletion_checked",
+    metadata: { request_id: requestId, ...(musicDeletion ?? {}) },
+  });
+  if (musicAuditError) throw musicAuditError;
   const { error: auditError } = await admin.from("pocu_id_admin_audit_log").insert({
     actor_user_id: actorUserId,
     target_user_id: userId,
@@ -278,11 +373,9 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
   return {
     prepared: true,
     cleanup,
-    blockers: musicApps.length ? ["pocu_music_handshake_required"] : [],
+    blockers: [],
     preflight: await deletionPreflight(requestId),
-    note: musicApps.length
-      ? "Pocu ID cleanup prepared; Pocu Music connection preserved for a separate approved handshake."
-      : "Pocu ID cleanup prepared. The account itself has not been deleted.",
+    note: "Pocu ID cleanup and Pocu Music deletion handshake are complete. The Pocu ID account itself has not yet been deleted.",
   };
 }
 async function deletionPreflight(requestId: string) {
@@ -507,7 +600,7 @@ async function executeDeletion(requestId: string, actorUserId: string) {
   }
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(async (req: Request): Promise<Response> => {
   const origin = req.headers.get("origin");
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
   if (origin && !allowedOrigins.has(origin)) return json({ error: "origin_not_allowed" }, 403, origin);
@@ -517,7 +610,7 @@ Deno.serve(async (req: Request) => {
     const action = body?.action;
     if (action === "request_deletion" || action === "cancel_deletion") {
       const auth = await verifiedUser(req, origin);
-      if ("response" in auth) return auth.response;
+      if ("response" in auth) return auth.response!;
       const reauth = await requireRecentDeletionAuth(auth.user.id, auth.claims, origin);
       if (reauth) return reauth;
       if (action === "request_deletion") {
@@ -527,7 +620,7 @@ Deno.serve(async (req: Request) => {
       return json(await cancelDeletion(auth.user.id), 200, origin);
     }
     const auth = await authenticateAdmin(req, origin);
-    if ("response" in auth) return auth.response;
+    if ("response" in auth) return auth.response!;
     switch (action) {
       case "overview": return json(await overview(), 200, origin);
       case "users": return json({ users: await listUsers(typeof body.search === "string" ? body.search : "") }, 200, origin);

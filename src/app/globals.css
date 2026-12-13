@@ -1623,3 +1623,131 @@ body * {
   box-shadow: 0 9px 28px rgba(225, 29, 72, .2);
   transform: translateY(-1px);
 }
+
+/* Desktop sidebar: compact, collapsible navigation without account footer. */
+.dashboard-sidebar {
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dashboard-sidebar::-webkit-scrollbar { display: none; }
+.dashboard-brand-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  margin-bottom: 2.4rem;
+}
+.dashboard-brand-row .dashboard-brand {
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+}
+.dashboard-sidebar-toggle {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: .75rem;
+  color: rgba(195,204,224,.72);
+  background: rgba(255,255,255,.035);
+  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.dashboard-sidebar-toggle:hover {
+  color: #fff;
+  border-color: rgba(169,150,255,.28);
+  background: rgba(136,107,242,.14);
+}
+.dashboard-sidebar-toggle svg { width: 1.05rem; height: 1.05rem; transition: transform .2s ease; }
+.dashboard-sidebar-toggle svg.is-expanded { transform: rotate(180deg); }
+.dashboard-sidebar-bottom {
+  margin-top: auto;
+  padding-top: .85rem;
+  border-top: 1px solid rgba(255,255,255,.065);
+}
+.dashboard-profile-nav-link { margin: 0; }
+.dashboard-mobile-logout { display: none; }
+@media (min-width: 1024px) {
+  .dashboard-shell .dashboard-sidebar,
+  .dashboard-shell .dashboard-main { transition: width .22s ease, margin-left .22s ease; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar {
+    width: 88px;
+    padding-inline: .75rem;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-main { margin-left: 88px; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-brand-row {
+    justify-content: center;
+    gap: 0;
+    margin-bottom: 2rem;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-brand-row .dashboard-brand {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: center;
+    padding: 0;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-brand-row .dashboard-brand img,
+  .dashboard-shell.is-sidebar-collapsed .dashboard-brand-row .dashboard-brand svg {
+    width: 32px;
+    height: 32px;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle {
+    position: absolute;
+    top: 4.65rem;
+    right: 1.55rem;
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav-caption { display: none; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav { gap: .55rem; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav-link {
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: .65rem;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav-link > span:not(.dashboard-nav-indicator) {
+    display: none;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav-link svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav-indicator { right: .45rem; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-bottom { padding-top: .75rem; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle:hover { transform: scale(1.05); }
+}
+@media (max-width: 1023px) {
+  .dashboard-mobile-logout {
+    display: grid;
+    width: 2.45rem;
+    height: 2.45rem;
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 50%;
+    color: var(--color-pocu-muted);
+    background: rgba(255,255,255,.055);
+    transition: color .18s ease, background .18s ease, transform .18s ease;
+  }
+  .dashboard-mobile-logout:hover:not(:disabled) {
+    color: #ffb4bc;
+    background: rgba(248,113,133,.12);
+  }
+  .dashboard-mobile-logout:active { transform: scale(.94); }
+  .dashboard-mobile-logout svg { width: 1.1rem; height: 1.1rem; }
+}
+[data-theme="light"] .dashboard-sidebar-toggle {
+  color: #657087;
+  border-color: rgba(15,18,32,.1);
+  background: rgba(15,18,32,.035);
+}
+[data-theme="light"] .dashboard-sidebar-toggle:hover {
+  color: #292044;
+  border-color: rgba(136,107,242,.25);
+  background: rgba(136,107,242,.1);
+}
+[data-theme="light"] .dashboard-sidebar-bottom { border-color: rgba(15,18,32,.08); }

@@ -35,6 +35,9 @@ const blockerLabels: Record<string, string> = {
   pocu_id_sessions_must_be_revoked: 'Сначала необходимо отозвать все активные сеансы Pocu ID.',
   connected_apps_must_be_revoked: 'Сначала необходимо отозвать подключения приложений.',
   pocu_music_handshake_required: 'Для Pocu Music требуется отдельное согласование удаления данных.',
+  pocu_music_deletion_failed: 'Pocu Music не подтвердил удаление данных. Повторите подготовку после восстановления связи.',
+  pocu_music_identity_not_found: 'Не удалось однозначно сопоставить подключённый аккаунт Pocu Music. Удаление остановлено.',
+
   pending_authorization_codes_must_expire_or_be_revoked: 'Есть действующие OAuth-коды авторизации.',
   avatar_objects_must_be_removed: 'Перед удалением необходимо удалить файлы аватаров из хранилища.',
   other_storage_objects_require_review: 'Найдены файлы пользователя в других хранилищах. Требуется отдельная проверка; сторонние данные не удаляются автоматически.',
@@ -262,13 +265,13 @@ export default function AdminPage() {
             </article>)}
             {!deletions.length && <div className="admin-empty">Запросов на удаление пока нет.</div>}</div>
           </div>
-          <div className="admin-note"><strong>Важно:</strong> статус «Завершён» выставляется только после подтверждения удаления пользователя в Supabase Auth. Активные подключения Pocu Music блокируют удаление до отдельного согласованного handshake; база Pocu Music никогда не удаляется из этой панели.</div>
+          <div className="admin-note"><strong>Важно:</strong> подготовка включает подтверждённое удаление данных и аккаунта в Pocu Music. Если Pocu Music недоступен или аккаунт не удаётся однозначно сопоставить, процесс останавливается. Финальное удаление Pocu ID выполняется только после успешной проверки всех условий.</div>
         </section>}
 
         {tab === 'audit' && <section className="admin-view"><div className="admin-panel">
           <div className="admin-panel-title"><div><span className="admin-eyebrow">ПРОЗРАЧНОСТЬ</span><h2>Журнал действий администраторов</h2></div><span className="admin-panel-meta">Последние 50 событий</span></div>
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Событие</th><th>Администратор</th><th>Аккаунт</th><th>Время</th></tr></thead><tbody>
-            {events.map(event => <tr key={event.id}><td><strong>{event.action === 'deletion_status_changed' ? 'Изменён статус удаления' : event.action === 'deletion_cleanup_prepared' ? 'Подготовлены данные для удаления' : event.action === 'deletion_execution_started' ? 'Запущено окончательное удаление' : event.action === 'account_deleted' ? 'Аккаунт удалён' : event.action}</strong><small>{event.action === 'deletion_cleanup_prepared' || event.action === 'deletion_execution_started' || event.action === 'account_deleted' ? `Заявка: ${String(event.metadata.request_id || '—')}` : `${String(event.metadata.from || '—')} → ${String(event.metadata.to || '—')}`}</small></td><td><code>{shortId(event.actor_user_id)}</code></td><td><code>{shortId(event.target_user_id)}</code></td><td>{dateLabel(event.created_at)}</td></tr>)}
+            {events.map(event => <tr key={event.id}><td><strong>{event.action === 'deletion_status_changed' ? 'Изменён статус удаления' : event.action === 'deletion_cleanup_prepared' ? 'Подготовлены данные для удаления' : event.action === 'pocu_music_account_deleted' ? 'Данные Pocu Music удалены' : event.action === 'pocu_music_deletion_checked' ? 'Проверена связь с Pocu Music' : event.action === 'deletion_execution_started' ? 'Запущено окончательное удаление' : event.action === 'account_deleted' ? 'Аккаунт удалён' : event.action}</strong><small>{event.action === 'deletion_cleanup_prepared' || event.action === 'pocu_music_account_deleted' || event.action === 'pocu_music_deletion_checked' || event.action === 'deletion_execution_started' || event.action === 'account_deleted' ? `Заявка: ${String(event.metadata.request_id || '—')}` : `${String(event.metadata.from || '—')} → ${String(event.metadata.to || '—')}`}</small></td><td><code>{shortId(event.actor_user_id)}</code></td><td><code>{shortId(event.target_user_id)}</code></td><td>{dateLabel(event.created_at)}</td></tr>)}
             {!events.length && <tr><td colSpan={4} className="admin-empty">Административных действий пока нет.</td></tr>}
           </tbody></table></div>
         </div></section>}
