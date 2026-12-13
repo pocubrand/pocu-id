@@ -1528,3 +1528,85 @@ body * {
   font-size: .75rem !important;
   letter-spacing: .08em;
 }
+
+
+/* Desktop refinement: consistent scale for profile, security and navigation. */
+@media (min-width: 1280px) {
+  .dashboard-content {
+    width: min(100%, 1480px);
+    padding-inline: clamp(2.5rem, 3.8vw, 4.75rem);
+  }
+  .dashboard-topbar {
+    min-height: 5.75rem;
+    padding-inline: clamp(2.5rem, 3.8vw, 4.75rem);
+  }
+  .dashboard-topbar-actions { gap: 1rem; }
+  .dashboard-notifications-button {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 1.1rem;
+  }
+  .dashboard-notifications-button svg { width: 1.55rem; height: 1.55rem; }
+  .dashboard-profile-form {
+    grid-template-columns: minmax(340px, .78fr) minmax(0, 1.7fr);
+    gap: 1.8rem;
+  }
+  .dashboard-profile-identity,
+  .dashboard-profile-fields { padding: 2.65rem !important; }
+  .dashboard-profile-avatar { width: 8rem; height: 8rem; }
+  .dashboard-profile-fields-grid { gap: 1.6rem; }
+  .dashboard-security-sessions > section,
+  .dashboard-security-card { padding: 2.6rem !important; }
+  .dashboard-security-grid { gap: 1.8rem; }
+  .dashboard-security-sessions .mt-5.space-y-2 > div {
+    padding: 1.1rem 1.25rem;
+    border-radius: 1rem;
+  }
+  .dashboard-security-sessions .mt-5.space-y-2 > div > .grid {
+    column-gap: 2rem;
+    row-gap: .65rem;
+    font-size: .9rem;
+  }
+  .dashboard-security-sessions .mt-3.space-y-2 > div {
+    padding: .8rem .85rem;
+    font-size: .88rem;
+  }
+}
+@media (min-width: 1024px) {
+  .dashboard-profile-field > span,
+  .dashboard-security-card h2,
+  .dashboard-security-sessions h2,
+  .dashboard-security-logout h2 { font-size: 1.22rem; }
+  .dashboard-profile-field small,
+  .dashboard-profile-hint,
+  .dashboard-profile-id > span,
+  .dashboard-security-sessions .text-xs,
+  .dashboard-security-card .text-xs,
+  .dashboard-security-logout .text-xs {
+    font-size: .86rem !important;
+    line-height: 1.65;
+  }
+  .dashboard-topbar-brand,
+  .dashboard-topbar-actions > a,
+  .dashboard-topbar-actions > button {
+    transition: transform .18s ease, filter .18s ease, background-color .18s ease, box-shadow .18s ease;
+  }
+  .dashboard-topbar-actions > a:hover,
+  .dashboard-topbar-actions > button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    filter: brightness(1.16);
+    box-shadow: 0 0 0 3px rgba(155,135,255,.16), 0 10px 24px rgba(0,0,0,.16);
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .dashboard-profile-form { grid-template-columns: minmax(280px,.8fr) minmax(0,1.55fr); gap: 1.2rem; }
+  .dashboard-profile-identity,
+  .dashboard-profile-fields,
+  .dashboard-security-sessions > section,
+  .dashboard-security-card { padding: 1.65rem !important; }
+  .dashboard-topbar { min-height: 5.25rem; }
+  .dashboard-notifications-button { width: 3.15rem; height: 3.15rem; }
+}
+@media (max-width: 1023px) {
+  .dashboard-topbar { padding-inline: 1.15rem; }
+}
