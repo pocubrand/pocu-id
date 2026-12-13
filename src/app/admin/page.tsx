@@ -19,6 +19,7 @@ type DeletionPreflight = {
   blockers: string[];
   note: string;
 };
+type DeletionCleanup = { revokedAuthSessions: number; revokedPocuIdSessions: number; revokedConnectedApps: number; invalidatedAuthorizationCodes: number; removedAvatarObjects: number; preservedPocuMusicConnections: string[] };
 type AuditEvent = { id: string; actor_user_id: string | null; target_user_id: string | null; action: string; metadata: Record<string, unknown>; created_at: string };
 
 const labels: Record<string, string> = { requested: 'Новый запрос', reviewing: 'На проверке', processing: 'В обработке', awaiting_pocu_music: 'Ожидает Pocu Music', failed: 'Требует внимания', cancelled: 'Отменён', completed: 'Завершён' };
@@ -28,6 +29,7 @@ const blockerLabels: Record<string, string> = {
   request_not_found: 'Заявка не найдена.',
   account_reference_missing: 'У заявки отсутствует связь с аккаунтом.',
   account_not_found: 'Аккаунт не найден в Supabase Auth.',
+  cannot_prepare_own_account: 'Нельзя подготовить удаление собственного аккаунта администратора.',
   request_must_be_in_review: 'Переведите заявку в статус «На проверке».',
   auth_sessions_must_be_revoked: 'Сначала необходимо отозвать все сеансы Supabase Auth.',
   pocu_id_sessions_must_be_revoked: 'Сначала необходимо отозвать все активные сеансы Pocu ID.',
@@ -54,7 +56,9 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [preflightBusyId, setPreflightBusyId] = useState('');
+  const [cleanupBusyId, setCleanupBusyId] = useState('');
   const [preflights, setPreflights] = useState<Record<string, DeletionPreflight>>({});
+  const [cleanups, setCleanups] = useState<Record<string, DeletionCleanup>>({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -72,6 +76,9 @@ export default function AdminPage() {
         admin_required: 'Для этого аккаунта не назначены права администратора.',
         mfa_required: 'Для доступа к панели необходимо включить 2FA и пройти проверку.',
         reauthentication_required: 'Для этого действия нужно заново подтвердить вход. Если включена 2FA, используйте приложение-аутентификатор.',
+        cannot_prepare_own_account: blockerLabels.cannot_prepare_own_account,
+        pocu_music_handshake_required: blockerLabels.pocu_music_handshake_required,
+        request_must_be_in_review: blockerLabels.request_must_be_in_review,
         unauthorized: 'Сессия истекла. Войдите в Pocu ID заново.',
       };
       throw new Error(messages[payload.error] || 'Административный сервис отклонил запрос.');
@@ -133,6 +140,25 @@ export default function AdminPage() {
     finally { setPreflightBusyId(''); }
   }
 
+  async function prepareDeletion(request: DeletionRequest) {
+    const confirmed = window.confirm(
+      'Подготовить удаление аккаунта Pocu ID?\n\nБудут отозваны все сеансы Pocu ID и Supabase Auth, отключены приложения кроме Pocu Music, аннулированы ожидающие OAuth-коды и удалены файлы аватаров Pocu ID.\n\nPocu Music не затрагивается. Сам аккаунт физически НЕ удаляется. Для продолжения потребуется свежая проверка MFA.'
+    );
+    if (!confirmed) return;
+    setCleanupBusyId(request.id); setError(''); setNotice('');
+    try {
+      const response = await invoke<{ result: { cleanup: DeletionCleanup; preflight: DeletionPreflight; note: string } }>(
+        'prepare_deletion', { request_id: request.id }
+      );
+      setCleanups(current => ({ ...current, [request.id]: response.result.cleanup }));
+      setPreflights(current => ({ ...current, [request.id]: response.result.preflight }));
+      await Promise.all([loadDeletions(), loadOverview(), loadAudit()]);
+      setNotice(response.result.cleanup.preservedPocuMusicConnections.length > 0 ? 'Подготовка Pocu ID выполнена. Подключение Pocu Music сохранено до отдельного согласованного процесса. Сам аккаунт не удалён.' : 'Подготовка Pocu ID выполнена. Сам аккаунт пока не удалён.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Не удалось подготовить удаление.');
+    } finally { setCleanupBusyId(''); }
+  }
+
   const maxGrowth = useMemo(() => Math.max(1, ...(overview?.growth.map(item => item.users) ?? [1])), [overview]);
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: 'Обзор' }, { id: 'users', label: 'Пользователи' },
@@ -187,12 +213,13 @@ export default function AdminPage() {
         </div></section>}
 
         {tab === 'deletions' && <section className="admin-view">
-          <div className="admin-panel"><div className="admin-panel-title"><div><span className="admin-eyebrow">ЖИЗНЕННЫЙ ЦИКЛ АККАУНТА</span><h2>Очередь запросов на удаление</h2><p>Статус меняется по мере прохождения проверок. Фактическое удаление пока не запускается из панели.</p></div><span className="admin-panel-meta">{deletions.length} записей</span></div>
+          <div className="admin-panel"><div className="admin-panel-title"><div><span className="admin-eyebrow">ЖИЗНЕННЫЙ ЦИКЛ АККАУНТА</span><h2>Очередь запросов на удаление</h2><p>Подготовка очищает внутренние доступы и файлы Pocu ID. Физическое удаление аккаунта пока не запускается.</p></div><span className="admin-panel-meta">{deletions.length} записей</span></div>
             <div className="admin-deletion-list">{deletions.map(request => <article className="admin-deletion-row" key={request.id}>
               <div className="admin-deletion-main"><div className="admin-deletion-user"><strong>{request.profile?.display_name || request.profile?.username || 'Аккаунт удалён'}</strong><span>{request.profile?.email || 'Профиль больше недоступен'}</span></div><span className={`admin-status-pill ${tones[request.status] || 'admin-status-muted'}`}>{labels[request.status] || request.status}</span></div>
               <div className="admin-deletion-meta"><span>Запрошено: {dateLabel(request.requested_at)}</span><span>ID: <code>{shortId(request.user_id)}</code></span><span>Обновлено: {dateLabel(request.updated_at)}</span></div>
               {request.failure_code && <p className="admin-failure-note">Код ошибки: {request.failure_code}</p>}
-              {request.user_id && <div className="admin-actions"><button type="button" disabled={preflightBusyId === request.id} onClick={() => void runDeletionPreflight(request)}>{preflightBusyId === request.id ? 'Проверяем…' : 'Проверить готовность'}</button></div>}
+              {request.user_id && <div className="admin-actions"><button type="button" disabled={preflightBusyId === request.id || cleanupBusyId === request.id} onClick={() => void runDeletionPreflight(request)}>{preflightBusyId === request.id ? 'Проверяем…' : 'Проверить готовность'}</button>{request.status === 'reviewing' && <button type="button" disabled={cleanupBusyId === request.id || preflightBusyId === request.id} onClick={() => void prepareDeletion(request)}>{cleanupBusyId === request.id ? 'Подготавливаем…' : 'Подготовить удаление'}</button>}</div>}
+              {cleanups[request.id] && <div className="admin-note"><strong>Подготовка Pocu ID выполнена</strong><div>Отозвано сеансов Supabase Auth: {cleanups[request.id].revokedAuthSessions} · сеансов Pocu ID: {cleanups[request.id].revokedPocuIdSessions}</div><div>Отключено приложений: {cleanups[request.id].revokedConnectedApps} · аннулировано OAuth-кодов: {cleanups[request.id].invalidatedAuthorizationCodes}</div><div>Удалено файлов аватаров: {cleanups[request.id].removedAvatarObjects}</div>{cleanups[request.id].preservedPocuMusicConnections.length > 0 && <div>Pocu Music оставлен без изменений: {cleanups[request.id].preservedPocuMusicConnections.join(', ')}</div>}<small>Аккаунт Pocu ID ещё не удалён.</small></div>}
               {preflights[request.id] && <div className="admin-note">
                 <strong>{preflights[request.id].canProceed ? 'Предварительные проверки пройдены' : 'Есть условия для обработки'}</strong>
                 <div>Аккаунт существует: {preflights[request.id].checks.accountExists ? 'да' : 'нет'} · Статус «На проверке»: {preflights[request.id].checks.requestInReview ? 'да' : 'нет'}</div>
@@ -213,7 +240,7 @@ export default function AdminPage() {
         {tab === 'audit' && <section className="admin-view"><div className="admin-panel">
           <div className="admin-panel-title"><div><span className="admin-eyebrow">ПРОЗРАЧНОСТЬ</span><h2>Журнал действий администраторов</h2></div><span className="admin-panel-meta">Последние 50 событий</span></div>
           <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Событие</th><th>Администратор</th><th>Аккаунт</th><th>Время</th></tr></thead><tbody>
-            {events.map(event => <tr key={event.id}><td><strong>{event.action === 'deletion_status_changed' ? 'Изменён статус удаления' : event.action}</strong><small>{String(event.metadata.from || '—')} → {String(event.metadata.to || '—')}</small></td><td><code>{shortId(event.actor_user_id)}</code></td><td><code>{shortId(event.target_user_id)}</code></td><td>{dateLabel(event.created_at)}</td></tr>)}
+            {events.map(event => <tr key={event.id}><td><strong>{event.action === 'deletion_status_changed' ? 'Изменён статус удаления' : event.action === 'deletion_cleanup_prepared' ? 'Подготовлены данные для удаления' : event.action}</strong><small>{event.action === 'deletion_cleanup_prepared' ? `Заявка: ${String(event.metadata.request_id || '—')}` : `${String(event.metadata.from || '—')} → ${String(event.metadata.to || '—')}`}</small></td><td><code>{shortId(event.actor_user_id)}</code></td><td><code>{shortId(event.target_user_id)}</code></td><td>{dateLabel(event.created_at)}</td></tr>)}
             {!events.length && <tr><td colSpan={4} className="admin-empty">Административных действий пока нет.</td></tr>}
           </tbody></table></div>
         </div></section>}

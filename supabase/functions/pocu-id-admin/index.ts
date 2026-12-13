@@ -133,6 +133,148 @@ async function countAvatarObjects(prefix: string, depth = 0): Promise<number> {
   }
   return total;
 }
+
+async function listAvatarObjectPaths(prefix: string, depth = 0): Promise<string[]> {
+  if (depth > 8) throw new Error("Avatar storage folder nesting is too deep");
+  let offset = 0;
+  const paths: string[] = [];
+  while (true) {
+    const { data, error } = await admin.storage.from("pocu-id-avatars").list(prefix, {
+      limit: 1000, offset, sortBy: { column: "name", order: "asc" },
+    });
+    if (error) throw error;
+    const entries = data ?? [];
+    for (const entry of entries) {
+      const path = `${prefix}/${entry.name}`;
+      if (entry.id === null) paths.push(...await listAvatarObjectPaths(path, depth + 1));
+      else paths.push(path);
+    }
+    if (entries.length < 1000) break;
+    offset += entries.length;
+  }
+  return paths;
+}
+
+async function prepareDeletion(requestId: string, actorUserId: string) {
+  const { data: request, error: requestError } = await admin.from("pocu_id_deletion_requests")
+    .select("id,user_id,status").eq("id", requestId).maybeSingle();
+  if (requestError) throw requestError;
+  if (!request) return { prepared: false, blockers: ["request_not_found"] };
+  if (!request.user_id) return { prepared: false, blockers: ["account_reference_missing"] };
+  if (request.user_id === actorUserId) return { prepared: false, blockers: ["cannot_prepare_own_account"] };
+  if (request.status !== "reviewing") return { prepared: false, blockers: ["request_must_be_in_review"] };
+
+  const userId = request.user_id;
+  const { data: userResult, error: userError } = await admin.auth.admin.getUserById(userId);
+  if (userError && userError.status !== 404) throw userError;
+  if (!userResult?.user) return { prepared: false, blockers: ["account_not_found"] };
+
+  // A completed cleanup for this request is replayed from the audit record.
+  // This makes retries safe after the client loses the original response.
+  const { data: previousCleanup, error: previousCleanupError } = await admin
+    .from("pocu_id_admin_audit_log")
+    .select("metadata")
+    .eq("target_user_id", userId)
+    .eq("action", "deletion_cleanup_prepared")
+    .contains("metadata", { request_id: requestId })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (previousCleanupError) throw previousCleanupError;
+  if (previousCleanup?.metadata) {
+    const cleanup = previousCleanup.metadata as {
+      revokedAuthSessions: number;
+      revokedPocuIdSessions: number;
+      revokedConnectedApps: number;
+      invalidatedAuthorizationCodes: number;
+      removedAvatarObjects: number;
+      preservedPocuMusicConnections: string[];
+    };
+    return {
+      prepared: true,
+      cleanup,
+      blockers: cleanup.preservedPocuMusicConnections.length ? ["pocu_music_handshake_required"] : [],
+      preflight: await deletionPreflight(requestId),
+      note: cleanup.preservedPocuMusicConnections.length
+        ? "Pocu ID cleanup was already completed; Pocu Music remains preserved for a separate approved handshake."
+        : "Pocu ID cleanup was already completed. The account itself has not been deleted.",
+    };
+  }
+
+  const now = new Date().toISOString();
+  const { data: activeApps, error: appsError } = await admin.from("pocu_id_connected_apps")
+    .select("id,app_slug").eq("user_id", userId).is("revoked_at", null);
+  if (appsError) throw appsError;
+  const musicApps = (activeApps ?? []).filter(app => /music/i.test(app.app_slug));
+  const otherApps = (activeApps ?? []).filter(app => !/music/i.test(app.app_slug));
+
+  const { data: authSessions, error: sessionsError } = await admin.rpc(
+    "pocu_id_security_list_auth_sessions", { p_user_id: userId },
+  );
+  if (sessionsError) throw sessionsError;
+  let revokedAuthSessions = 0;
+  for (const session of authSessions ?? []) {
+    const { data: revoked, error } = await admin.rpc("pocu_id_security_revoke_auth_session", {
+      p_user_id: userId, p_session_id: session.id,
+    });
+    if (error) throw error;
+    if (revoked) revokedAuthSessions += 1;
+  }
+
+  const { data: pocuSessions, error: pocuSessionsError } = await admin.from("pocu_id_sessions")
+    .update({ revoked_at: now }).eq("user_id", userId).is("revoked_at", null).select("id");
+  if (pocuSessionsError) throw pocuSessionsError;
+
+  let revokedConnectedApps = 0;
+  for (const app of otherApps) {
+    const { data, error } = await admin.from("pocu_id_connected_apps")
+      .update({ revoked_at: now }).eq("id", app.id).eq("user_id", userId)
+      .is("revoked_at", null).select("id");
+    if (error) throw error;
+    revokedConnectedApps += data?.length ?? 0;
+  }
+
+  const { data: invalidatedCodes, error: codesError } = await admin.from("pocu_id_authorization_codes")
+    .update({ used_at: now }).eq("user_id", userId).is("used_at", null)
+    .gt("expires_at", now).select("code_hash");
+  if (codesError) throw codesError;
+
+  const avatarPaths = await listAvatarObjectPaths(userId);
+  let removedAvatarObjects = 0;
+  for (let offset = 0; offset < avatarPaths.length; offset += 100) {
+    const batch = avatarPaths.slice(offset, offset + 100);
+    const { data, error } = await admin.storage.from("pocu-id-avatars").remove(batch);
+    if (error) throw error;
+    removedAvatarObjects += data?.length ?? batch.length;
+  }
+
+  const cleanup = {
+    revokedAuthSessions,
+    revokedPocuIdSessions: pocuSessions?.length ?? 0,
+    revokedConnectedApps,
+    invalidatedAuthorizationCodes: invalidatedCodes?.length ?? 0,
+    removedAvatarObjects,
+    preservedPocuMusicConnections: musicApps.map(app => app.app_slug),
+  };
+  const { error: auditError } = await admin.from("pocu_id_admin_audit_log").insert({
+    actor_user_id: actorUserId,
+    target_user_id: userId,
+    action: "deletion_cleanup_prepared",
+    metadata: { request_id: requestId, ...cleanup },
+    created_at: now,
+  });
+  if (auditError) throw auditError;
+
+  return {
+    prepared: true,
+    cleanup,
+    blockers: musicApps.length ? ["pocu_music_handshake_required"] : [],
+    preflight: await deletionPreflight(requestId),
+    note: musicApps.length
+      ? "Pocu ID cleanup prepared; Pocu Music connection preserved for a separate approved handshake."
+      : "Pocu ID cleanup prepared. The account itself has not been deleted.",
+  };
+}
 async function deletionPreflight(requestId: string) {
   const { data: request, error: requestError } = await admin.from("pocu_id_deletion_requests")
     .select("id,user_id,status,requested_at").eq("id", requestId).maybeSingle();
@@ -268,6 +410,21 @@ Deno.serve(async (req: Request) => {
           return json({ error: "invalid_request_id" }, 400, origin);
         }
         return json({ preflight: await deletionPreflight(requestId) }, 200, origin);
+      }
+      case "prepare_deletion": {
+        const totp = auth.claims.amr?.find(item => item.method === "totp");
+        if (!isRecent(totp?.timestamp, 5 * 60)) {
+          return json({ error: "reauthentication_required" }, 403, origin);
+        }
+        const requestId = typeof body.request_id === "string" ? body.request_id : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+          return json({ error: "invalid_request_id" }, 400, origin);
+        }
+        const result = await prepareDeletion(requestId, auth.user.id);
+        if (!result.prepared) {
+          return json({ error: result.blockers[0] ?? "preparation_blocked", result }, 409, origin);
+        }
+        return json({ result }, 200, origin);
       }
       case "update_deletion_status": {
         const totp = auth.claims.amr?.find(item => item.method === "totp");
