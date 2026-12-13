@@ -94,7 +94,7 @@ async function listUsers(search: string) {
 }
 async function listDeletions() {
   const { data, error } = await admin.from("pocu_id_deletion_requests")
-    .select("id,user_id,status,requested_at,updated_at,completed_at,failure_code")
+    .select("id,user_id,execution_target_user_id,status,requested_at,updated_at,completed_at,failure_code")
     .order("requested_at", { ascending: false }).limit(100);
   if (error) throw error;
   const ids = [...new Set((data ?? []).map(row => row.user_id).filter(Boolean))] as string[];
@@ -239,7 +239,17 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
     .gt("expires_at", now).select("code_hash");
   if (codesError) throw codesError;
 
-  const avatarPaths = await listAvatarObjectPaths(userId);
+  const [avatarFolderPaths, ownedStorageObjects] = await Promise.all([
+    listAvatarObjectPaths(userId),
+    admin.rpc("pocu_id_owned_storage_objects", { p_user_id: userId }),
+  ]);
+  if (ownedStorageObjects.error) throw ownedStorageObjects.error;
+  const avatarPaths = [...new Set([
+    ...avatarFolderPaths,
+    ...(ownedStorageObjects.data ?? [])
+      .filter((item: { bucket_id: string }) => item.bucket_id === "pocu-id-avatars")
+      .map((item: { object_name: string }) => item.object_name),
+  ])];
   let removedAvatarObjects = 0;
   for (let offset = 0; offset < avatarPaths.length; offset += 100) {
     const batch = avatarPaths.slice(offset, offset + 100);
@@ -281,21 +291,21 @@ async function deletionPreflight(requestId: string) {
   if (requestError) throw requestError;
   if (!request) return {
     request: { id: requestId, status: "not_found" },
-    checks: { accountExists: false, requestInReview: false, authSessionsToRevoke: 0, pocuIdSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
+    checks: { accountExists: false, requestReadyForDeletion: false, authSessionsToRevoke: 0, pocuIdSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0, otherStorageObjects: 0 },
     canProceed: false,
     blockers: ["request_not_found"],
     note: "Запрос не найден. Проверка не изменила данные.",
   };
   if (!request.user_id) return {
     request: { id: request.id, status: request.status },
-    checks: { accountExists: false, requestInReview: request.status === "reviewing", authSessionsToRevoke: 0, pocuIdSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
+    checks: { accountExists: false, requestReadyForDeletion: request.status === "reviewing" || request.status === "processing", authSessionsToRevoke: 0, pocuIdSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0, otherStorageObjects: 0 },
     canProceed: false,
     blockers: ["account_reference_missing"],
     note: "У запроса больше нет связи с аккаунтом. Проверка не изменила данные.",
   };
   const userId = request.user_id;
 
-  const [userResult, sessionsResult, pocuIdSessionsResult, appsResult, codesResult, avatarObjects] = await Promise.all([
+  const [userResult, sessionsResult, pocuIdSessionsResult, appsResult, codesResult, avatarObjects, ownedObjectsResult] = await Promise.all([
     admin.auth.admin.getUserById(userId),
     admin.rpc("pocu_id_security_list_auth_sessions", { p_user_id: userId }),
     admin.from("pocu_id_sessions").select("id", { count: "exact", head: true })
@@ -305,26 +315,32 @@ async function deletionPreflight(requestId: string) {
     admin.from("pocu_id_authorization_codes").select("code_hash", { count: "exact", head: true })
       .eq("user_id", userId).is("used_at", null).gt("expires_at", new Date().toISOString()),
     countAvatarObjects(userId),
+    admin.rpc("pocu_id_owned_storage_objects", { p_user_id: userId }),
   ]);
   if (userResult.error && userResult.error.status !== 404) throw userResult.error;
   if (sessionsResult.error) throw sessionsResult.error;
   if (pocuIdSessionsResult.error) throw pocuIdSessionsResult.error;
   if (appsResult.error) throw appsResult.error;
   if (codesResult.error) throw codesResult.error;
+  if (ownedObjectsResult.error) throw ownedObjectsResult.error;
 
   const activeApps = appsResult.data ?? [];
   const musicApps = activeApps.filter(app => /music/i.test(app.app_slug));
+  const ownedAvatarObjects = (ownedObjectsResult.data ?? []).filter((item: { bucket_id: string }) => item.bucket_id === "pocu-id-avatars");
+  const avatarObjectCount = Math.max(avatarObjects, ownedAvatarObjects.length);
+  const nonAvatarObjects = (ownedObjectsResult.data ?? []).filter((item: { bucket_id: string }) => item.bucket_id !== "pocu-id-avatars");
   const userExists = !userResult.error && !!userResult.data.user;
-  const statusReady = request.status === "reviewing";
+  const statusReady = request.status === "reviewing" || request.status === "processing";
   const checks = {
     accountExists: userExists,
-    requestInReview: statusReady,
+    requestReadyForDeletion: statusReady,
     authSessionsToRevoke: sessionsResult.data?.length ?? 0,
     pocuIdSessionsToRevoke: pocuIdSessionsResult.count ?? 0,
     activeConnectedApps: activeApps.length,
     activePocuMusicConnections: musicApps.map(app => app.app_slug),
     pendingAuthorizationCodes: codesResult.count ?? 0,
-    avatarObjects,
+    avatarObjects: avatarObjectCount,
+    otherStorageObjects: nonAvatarObjects.length,
   };
   return {
     request: { id: request.id, status: request.status },
@@ -334,7 +350,8 @@ async function deletionPreflight(requestId: string) {
       (pocuIdSessionsResult.count ?? 0) === 0 &&
       activeApps.length === 0 &&
       (codesResult.count ?? 0) === 0 &&
-      avatarObjects === 0,
+      avatarObjectCount === 0 &&
+      nonAvatarObjects.length === 0,
     blockers: [
       ...(!userExists ? ["account_not_found"] : []),
       ...(!statusReady ? ["request_must_be_in_review"] : []),
@@ -343,7 +360,8 @@ async function deletionPreflight(requestId: string) {
       ...(activeApps.length > 0 ? ["connected_apps_must_be_revoked"] : []),
       ...(musicApps.length > 0 ? ["pocu_music_handshake_required"] : []),
       ...((codesResult.count ?? 0) > 0 ? ["pending_authorization_codes_must_expire_or_be_revoked"] : []),
-      ...(avatarObjects > 0 ? ["avatar_objects_must_be_removed"] : []),
+      ...(avatarObjectCount > 0 ? ["avatar_objects_must_be_removed"] : []),
+      ...(nonAvatarObjects.length > 0 ? ["other_storage_objects_require_review"] : []),
     ],
     note: "Preflight is read-only. No sessions, grants, files, or account records were changed.",
   };
@@ -372,6 +390,121 @@ async function cancelDeletion(userId: string) {
   const { data, error } = await admin.rpc("pocu_id_cancel_account_deletion", { p_user_id: userId });
   if (error) throw error;
   return { cancelled: data === true };
+}
+
+async function assertDeletionClear(userId: string) {
+  const [sessions, pocuSessions, apps, codes, avatars, ownedObjects] = await Promise.all([
+    admin.rpc("pocu_id_security_list_auth_sessions", { p_user_id: userId }),
+    admin.from("pocu_id_sessions").select("id", { count: "exact", head: true })
+      .eq("user_id", userId).is("revoked_at", null),
+    admin.from("pocu_id_connected_apps").select("app_slug")
+      .eq("user_id", userId).is("revoked_at", null),
+    admin.from("pocu_id_authorization_codes").select("code_hash", { count: "exact", head: true })
+      .eq("user_id", userId).is("used_at", null).gt("expires_at", new Date().toISOString()),
+    countAvatarObjects(userId),
+    admin.rpc("pocu_id_owned_storage_objects", { p_user_id: userId }),
+  ]);
+  if (sessions.error) throw sessions.error;
+  if (pocuSessions.error) throw pocuSessions.error;
+  if (apps.error) throw apps.error;
+  if (codes.error) throw codes.error;
+  if (ownedObjects.error) throw ownedObjects.error;
+  const activeApps = apps.data ?? [];
+  const ownedAvatarObjects = (ownedObjects.data ?? []).filter((item: { bucket_id: string }) => item.bucket_id === "pocu-id-avatars");
+  const avatarObjectCount = Math.max(avatars, ownedAvatarObjects.length);
+  const nonAvatarObjects = (ownedObjects.data ?? []).filter((item: { bucket_id: string }) => item.bucket_id !== "pocu-id-avatars");
+  const blockers = [
+    ...((sessions.data?.length ?? 0) ? ["auth_sessions_must_be_revoked"] : []),
+    ...((pocuSessions.count ?? 0) ? ["pocu_id_sessions_must_be_revoked"] : []),
+    ...(activeApps.length ? ["connected_apps_must_be_revoked"] : []),
+    ...(activeApps.some(app => /music/i.test(app.app_slug)) ? ["pocu_music_handshake_required"] : []),
+    ...((codes.count ?? 0) ? ["pending_authorization_codes_must_expire_or_be_revoked"] : []),
+    ...(avatarObjectCount ? ["avatar_objects_must_be_removed"] : []),
+    ...(nonAvatarObjects.length ? ["other_storage_objects_require_review"] : []),
+  ];
+  return { blockers, checks: {
+    authSessions: sessions.data?.length ?? 0,
+    pocuIdSessions: pocuSessions.count ?? 0,
+    activeConnectedApps: activeApps.length,
+    pendingAuthorizationCodes: codes.count ?? 0,
+    avatarObjects: avatarObjectCount,
+    otherStorageObjects: nonAvatarObjects.length,
+  } };
+}
+
+async function executeDeletion(requestId: string, actorUserId: string) {
+  const { data: request, error: requestError } = await admin.from("pocu_id_deletion_requests")
+    .select("id,user_id,status,execution_target_user_id").eq("id", requestId).maybeSingle();
+  if (requestError) throw requestError;
+  if (!request) return { deleted: false, error: "request_not_found" };
+  if (request.status !== "processing") return { deleted: false, error: "request_must_be_processing" };
+  if (!request.user_id) {
+    const targetId = request.execution_target_user_id;
+    if (!targetId) return { deleted: false, error: "deletion_target_missing" };
+    if (targetId === actorUserId) return { deleted: false, error: "cannot_delete_own_account" };
+    const { error } = await admin.auth.admin.getUserById(targetId);
+    if (error && error.status === 404) {
+      const { data: completed, error: completeError } = await admin.rpc("pocu_id_complete_deletion_request", {
+        p_request_id: requestId, p_actor_user_id: actorUserId,
+      });
+      if (completeError) throw completeError;
+      return { deleted: completed === true, finalized: true, recovered: true };
+    }
+    if (error) throw error;
+    return { deleted: false, error: "account_still_exists" };
+  }
+  if (request.user_id === actorUserId) return { deleted: false, error: "cannot_delete_own_account" };
+
+  const before = await assertDeletionClear(request.user_id);
+  if (before.blockers.length) return { deleted: false, error: before.blockers[0], blockers: before.blockers, checks: before.checks };
+
+  const { data: claimRows, error: claimError } = await admin.rpc("pocu_id_claim_deletion_execution", {
+    p_request_id: requestId, p_actor_user_id: actorUserId,
+  });
+  if (claimError) throw claimError;
+  const claim = claimRows?.[0];
+  if (!claim?.claimed) {
+    // Recovery path: the Auth deletion may have succeeded before a network interruption.
+    const targetId = claim?.target_user_id as string | undefined;
+    if (targetId) {
+      const { error } = await admin.auth.admin.getUserById(targetId);
+      if (error && error.status === 404) {
+        const { data: completed, error: completeError } = await admin.rpc("pocu_id_complete_deletion_request", {
+          p_request_id: requestId, p_actor_user_id: actorUserId,
+        });
+        if (completeError) throw completeError;
+        return { deleted: completed === true, recovered: true };
+      }
+      if (error) throw error;
+    }
+    return { deleted: false, error: "deletion_already_running" };
+  }
+
+  const targetId = claim.target_user_id as string;
+  try {
+    const finalChecks = await assertDeletionClear(targetId);
+    if (finalChecks.blockers.length) {
+      await admin.rpc("pocu_id_release_deletion_execution", { p_request_id: requestId, p_actor_user_id: actorUserId });
+      return { deleted: false, error: finalChecks.blockers[0], blockers: finalChecks.blockers, checks: finalChecks.checks };
+    }
+
+    const { error: deleteError } = await admin.auth.admin.deleteUser(targetId, false);
+    if (deleteError) {
+      await admin.rpc("pocu_id_release_deletion_execution", { p_request_id: requestId, p_actor_user_id: actorUserId });
+      throw deleteError;
+    }
+    const { data: completed, error: completeError } = await admin.rpc("pocu_id_complete_deletion_request", {
+      p_request_id: requestId, p_actor_user_id: actorUserId,
+    });
+    if (completeError) {
+      console.error("Auth user deleted but request finalization needs retry", { requestId, targetId, completeError });
+      return { deleted: true, finalized: false, recoverable: true };
+    }
+    return { deleted: completed === true, finalized: true };
+  } catch (error) {
+    await admin.rpc("pocu_id_release_deletion_execution", { p_request_id: requestId, p_actor_user_id: actorUserId });
+    throw error;
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -424,6 +557,19 @@ Deno.serve(async (req: Request) => {
         if (!result.prepared) {
           return json({ error: result.blockers[0] ?? "preparation_blocked", result }, 409, origin);
         }
+        return json({ result }, 200, origin);
+      }
+      case "execute_deletion": {
+        const totp = auth.claims.amr?.find(item => item.method === "totp");
+        if (!isRecent(totp?.timestamp, 5 * 60)) {
+          return json({ error: "reauthentication_required" }, 403, origin);
+        }
+        const requestId = typeof body.request_id === "string" ? body.request_id : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
+          return json({ error: "invalid_request_id" }, 400, origin);
+        }
+        const result = await executeDeletion(requestId, auth.user.id);
+        if (!result.deleted) return json({ error: result.error ?? "deletion_blocked", result }, 409, origin);
         return json({ result }, 200, origin);
       }
       case "update_deletion_status": {

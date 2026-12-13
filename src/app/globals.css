@@ -1610,3 +1610,16 @@ body * {
 @media (max-width: 1023px) {
   .dashboard-topbar { padding-inline: 1.15rem; }
 }
+
+.admin-actions .admin-danger-button {
+  border-color: rgba(251, 113, 133, .45);
+  color: #fecdd3;
+  background: linear-gradient(135deg, rgba(225, 29, 72, .24), rgba(190, 24, 93, .12));
+  box-shadow: 0 6px 22px rgba(225, 29, 72, .1);
+}
+.admin-actions .admin-danger-button:hover:not(:disabled) {
+  border-color: rgba(251, 113, 133, .72);
+  background: linear-gradient(135deg, rgba(225, 29, 72, .36), rgba(190, 24, 93, .2));
+  box-shadow: 0 9px 28px rgba(225, 29, 72, .2);
+  transform: translateY(-1px);
+}
