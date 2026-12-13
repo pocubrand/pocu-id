@@ -185,15 +185,21 @@ export default function SecurityPage() {
   if (loading) return <div className="h-48 animate-pulse rounded-2xl bg-white/[0.03]" />;
 
   return (
-    <div className="fade-up max-w-2xl">
-      <h1 className="text-3xl font-semibold">Безопасность</h1>
-      <p className="mb-8 mt-2 text-sm text-[var(--color-pocu-muted)]">
-        Пароль, двухфакторная защита и сеансы.
-      </p>
+    <div className="dashboard-page dashboard-security-page fade-up">
+      <header className="dashboard-page-heading">
+        <div>
+          <span className="dashboard-page-eyebrow">ЗАЩИТА АККАУНТА</span>
+          <h1>Безопасность</h1>
+          <p>Управляйте устройствами, паролем и двухфакторной защитой Pocu ID.</p>
+        </div>
+      </header>
 
-      <SessionsPanel />
+      <div className="dashboard-security-sessions">
+        <SessionsPanel />
+      </div>
+      <div className="dashboard-security-grid">
 
-      <section className="glass-card mb-5 !p-6">
+      <section className="glass-card dashboard-security-card">
         <h2 className="font-semibold">Двухфакторная аутентификация</h2>
         <p className="my-3 text-sm text-[var(--color-pocu-muted)]">
           {factor?.status === 'verified'
@@ -298,7 +304,7 @@ export default function SecurityPage() {
         )}
       </section>
 
-      <section className="glass-card mb-5 !p-6">
+      <section className="glass-card dashboard-security-card">
         <h2 className="mb-4 font-semibold">Смена пароля</h2>
         <form onSubmit={updatePassword} className="space-y-3">
           <input
@@ -321,8 +327,9 @@ export default function SecurityPage() {
           </button>
         </form>
       </section>
+      </div>
 
-      <section className="glass-card !p-6">
+      <section className="glass-card dashboard-security-logout">
         <h2 className="font-semibold">Выход на всех устройствах</h2>
         <p className="my-3 text-sm text-[var(--color-pocu-muted)]">
           Завершить все сеансы Pocu ID, включая текущее устройство. Для следующего входа потребуется авторизация заново.
@@ -330,7 +337,7 @@ export default function SecurityPage() {
         <button
           onClick={logoutEverywhere}
           disabled={busy}
-          className="rounded-xl border border-red-500/30 px-4 py-2 text-xs text-red-300 disabled:opacity-50"
+          className="dashboard-security-danger-button rounded-xl border border-red-500/30 px-4 py-2 text-sm font-semibold text-red-300 disabled:opacity-50"
         >
           {busy ? 'Выполняем…' : 'Выйти на всех устройствах'}
         </button>

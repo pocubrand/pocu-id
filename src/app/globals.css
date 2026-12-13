@@ -1212,3 +1212,319 @@ button:focus-visible {
     transform: none;
   }
 }
+
+
+/* Final dashboard consistency pass: one real Montserrat family and readable controls. */
+body * {
+  font-family: inherit !important;
+}
+
+.dashboard-topbar {
+  min-height: 5.1rem;
+  padding-inline: clamp(1.75rem, 3.8vw, 4.5rem);
+}
+.dashboard-topbar-actions { gap: .85rem; }
+.dashboard-notifications-button {
+  width: 3rem;
+  height: 3rem;
+}
+.dashboard-notifications-button svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.dashboard-page {
+  width: 100%;
+  min-width: 0;
+}
+.dashboard-page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+.dashboard-page-eyebrow {
+  display: inline-block;
+  margin-bottom: .65rem;
+  color: #a99af4;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+.dashboard-page-heading h1 {
+  margin: 0;
+  color: var(--color-pocu-text);
+  font-size: clamp(2rem, 2.7vw, 2.65rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+.dashboard-page-heading p {
+  max-width: 48rem;
+  margin-top: .75rem;
+  color: var(--color-pocu-muted);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.dashboard-profile-form {
+  display: grid;
+  grid-template-columns: minmax(260px, .78fr) minmax(0, 1.65fr);
+  align-items: stretch;
+  gap: 1.35rem;
+}
+.dashboard-profile-identity,
+.dashboard-profile-fields {
+  min-width: 0;
+  padding: 2rem !important;
+}
+.dashboard-profile-identity {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(136,107,242,.16), transparent 58%),
+    linear-gradient(150deg, rgba(20,27,46,.84), rgba(8,14,27,.76));
+}
+.dashboard-profile-avatar {
+  display: grid;
+  width: 7rem;
+  height: 7rem;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(193,180,255,.28);
+  border-radius: 1.75rem;
+  color: white;
+  background: linear-gradient(145deg,#8066e9,#427cb9);
+  box-shadow: 0 14px 36px rgba(89,75,183,.25);
+}
+.dashboard-profile-avatar > span {
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+.dashboard-profile-identity-copy { margin-top: 1.65rem; min-width: 0; }
+.dashboard-profile-identity-copy h2 {
+  overflow-wrap: anywhere;
+  color: var(--color-pocu-text);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+.dashboard-profile-identity-copy p {
+  overflow-wrap: anywhere;
+  margin-top: .45rem;
+  color: var(--color-pocu-muted);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.dashboard-profile-upload {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.7rem;
+  padding: .75rem 1.1rem;
+  border: 1px solid rgba(170,151,255,.24);
+  border-radius: .9rem;
+  color: #e5ddff;
+  background: rgba(136,107,242,.12);
+  font-size: .9rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.dashboard-profile-upload:hover {
+  border-color: rgba(170,151,255,.48);
+  background: rgba(136,107,242,.2);
+  transform: translateY(-1px);
+}
+.dashboard-profile-hint {
+  margin-top: .75rem;
+  color: var(--color-pocu-muted);
+  font-size: .8rem;
+}
+.dashboard-profile-section-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.7rem;
+}
+.dashboard-profile-section-heading h2 {
+  color: var(--color-pocu-text);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+.dashboard-profile-section-heading p {
+  margin-top: .4rem;
+  color: var(--color-pocu-muted);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.dashboard-profile-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 1.35rem;
+}
+.dashboard-profile-field {
+  display: grid;
+  min-width: 0;
+  gap: .55rem;
+}
+.dashboard-profile-field > span {
+  color: var(--color-pocu-text);
+  font-size: .9rem;
+  font-weight: 650;
+}
+.dashboard-profile-field .glass-input {
+  height: 3.35rem;
+  padding-left: 1rem;
+  font-size: 1rem;
+}
+.dashboard-profile-field small {
+  color: var(--color-pocu-muted);
+  font-size: .8rem;
+  line-height: 1.5;
+}
+.dashboard-profile-id {
+  display: grid;
+  gap: .55rem;
+  margin-top: 1.6rem;
+  padding-top: 1.35rem;
+  border-top: 1px solid rgba(255,255,255,.07);
+}
+.dashboard-profile-id > span {
+  color: var(--color-pocu-muted);
+  font-size: .85rem;
+  font-weight: 600;
+}
+.dashboard-profile-id code {
+  overflow-wrap: anywhere;
+  color: var(--color-pocu-text);
+  font-size: .85rem;
+  line-height: 1.6;
+}
+.dashboard-profile-message {
+  margin-top: 1.25rem;
+  color: var(--color-pocu-muted);
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.dashboard-profile-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 1.5rem;
+}
+.dashboard-profile-save {
+  min-width: 12.5rem;
+  min-height: 3.15rem;
+  font-size: .95rem;
+}
+
+.dashboard-security-sessions { width: 100%; }
+.dashboard-security-sessions > section {
+  padding: 2rem !important;
+}
+.dashboard-security-sessions h2,
+.dashboard-security-card h2,
+.dashboard-security-logout h2 {
+  color: var(--color-pocu-text);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+.dashboard-security-sessions p,
+.dashboard-security-card p,
+.dashboard-security-logout p {
+  font-size: .92rem;
+  line-height: 1.7;
+}
+.dashboard-security-sessions .text-xs,
+.dashboard-security-card .text-xs,
+.dashboard-security-logout .text-xs {
+  font-size: .82rem;
+}
+.dashboard-security-sessions button,
+.dashboard-security-card button,
+.dashboard-security-logout button {
+  min-height: 2.8rem;
+  padding-inline: 1rem;
+  font-size: .88rem;
+  font-weight: 650;
+}
+.dashboard-security-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: stretch;
+  gap: 1.35rem;
+  margin-top: 1.35rem;
+}
+.dashboard-security-card {
+  min-width: 0;
+  margin: 0 !important;
+  padding: 2rem !important;
+}
+.dashboard-security-card .glass-input {
+  height: 3.35rem;
+  padding-left: 1rem;
+  font-size: 1rem;
+}
+.dashboard-security-logout {
+  margin-top: 1.35rem;
+  padding: 1.8rem 2rem !important;
+}
+.dashboard-security-danger-button {
+  min-height: 2.9rem;
+  padding-inline: 1.1rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+@media (min-width: 1280px) {
+  .dashboard-topbar { min-height: 5.35rem; }
+  .dashboard-notifications-button { width: 3.2rem; height: 3.2rem; }
+  .dashboard-notifications-button svg { width: 1.45rem; height: 1.45rem; }
+  .dashboard-profile-form { grid-template-columns: minmax(300px,.72fr) minmax(0,1.7fr); gap: 1.6rem; }
+  .dashboard-profile-identity,
+  .dashboard-profile-fields { padding: 2.35rem !important; }
+  .dashboard-security-grid { gap: 1.6rem; }
+  .dashboard-security-card { padding: 2.35rem !important; }
+}
+@media (max-width: 1023px) {
+  .dashboard-topbar { min-height: calc(4.75rem + env(safe-area-inset-top)); }
+}
+@media (max-width: 760px) {
+  .dashboard-page-heading { margin-bottom: 1.35rem; }
+  .dashboard-page-heading h1 { font-size: 1.85rem; }
+  .dashboard-page-heading p { font-size: .9rem; }
+  .dashboard-profile-form,
+  .dashboard-security-grid { grid-template-columns: minmax(0,1fr); }
+  .dashboard-profile-identity,
+  .dashboard-profile-fields,
+  .dashboard-security-sessions > section,
+  .dashboard-security-card,
+  .dashboard-security-logout { padding: 1.25rem !important; }
+  .dashboard-profile-fields-grid { grid-template-columns: minmax(0,1fr); gap: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-profile-upload { transition: none; }
+}
+
+
+/* Normalize legacy micro-label utilities inside the dashboard without shrinking headings. */
+.dashboard-content .text-xs,
+.dashboard-content [class*="text-[10px]"],
+.dashboard-content [class*="text-[10.5px]"],
+.dashboard-content [class*="text-[11px]"],
+.dashboard-content [class*="text-[11.5px]"],
+.dashboard-content [class*="text-[12px]"] {
+  font-size: .82rem !important;
+  line-height: 1.55;
+}
+.dashboard-security-sessions .uppercase {
+  font-size: .75rem !important;
+  letter-spacing: .08em;
+}
