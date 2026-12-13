@@ -1100,3 +1100,115 @@ select {
   }
   .admin-content { padding-top: 26px; }
 }
+
+
+/* Readability pass: remove the overly light antialiased rendering and raise microcopy sizes. */
+html,
+body {
+  font-family: var(--font-montserrat), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 400;
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+code,
+pre,
+kbd,
+samp,
+.dashboard-info-item > span.is-mono,
+.font-mono {
+  font-family: var(--font-montserrat), "Montserrat", ui-sans-serif, system-ui, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-brand-copy small,
+.dashboard-account-copy strong,
+.dashboard-account-copy span,
+.dashboard-mobile-logout,
+.dashboard-mobile-nav .dashboard-nav-link,
+.dashboard-nav-caption,
+.dashboard-eyebrow,
+.dashboard-live-status,
+.dashboard-stat-label,
+.dashboard-stat-detail,
+.dashboard-text-link,
+.dashboard-info-item > div,
+.dashboard-info-item > span.is-mono,
+.dashboard-notification h3,
+.dashboard-notification p,
+.dashboard-notification time,
+.dashboard-empty-state small {
+  font-size: max(11px, .72rem);
+}
+.dashboard-nav-link { font-weight: 550; }
+.dashboard-mobile-nav .dashboard-nav-link,
+.dashboard-mobile-logout,
+.dashboard-text-link { font-weight: 600; }
+.admin-brand small,
+.admin-eyebrow,
+.admin-stat-top,
+.admin-stat-card > small,
+.admin-panel-meta,
+.admin-growth-value,
+.admin-growth-col small,
+.admin-status-summary-item,
+.admin-table,
+.admin-table th,
+.admin-table td small,
+.admin-table code,
+.admin-deletion-meta,
+.admin-deletion-meta code,
+.admin-deletion-user span,
+.admin-failure-note,
+.admin-pill,
+.admin-status-pill,
+.admin-actions button,
+.admin-note,
+.admin-footer {
+  font-size: max(11px, .72rem);
+}
+.admin-stat-top,
+.admin-panel-meta,
+.admin-status-summary-item,
+.admin-table th,
+.admin-table td,
+.admin-deletion-meta,
+.admin-actions button,
+.admin-note { font-weight: 500; }
+.admin-tabs button,
+.admin-refresh,
+.admin-text-button,
+.admin-primary-link { font-weight: 600; }
+.admin-tabs button:not(.is-active) { color: color-mix(in srgb, var(--color-pocu-muted) 78%, white); }
+.admin-table th { font-weight: 600; }
+.admin-pill,
+.admin-status-pill { font-weight: 600; }
+
+/* Consistent, unmistakable hover feedback for every enabled button. */
+button:not(:disabled) {
+  transition:
+    color .18s ease,
+    background-color .18s ease,
+    border-color .18s ease,
+    box-shadow .18s ease,
+    filter .18s ease,
+    transform .18s ease;
+}
+button:not(:disabled):hover {
+  filter: brightness(1.13) saturate(1.08);
+  box-shadow: 0 0 0 3px rgba(155,135,255,.16), 0 8px 22px rgba(0,0,0,.13);
+  transform: translateY(-1px);
+}
+button:not(:disabled):active {
+  filter: brightness(1.04);
+  transform: translateY(0) scale(.985);
+}
+button:focus-visible {
+  outline: 2px solid rgba(169,154,255,.95);
+  outline-offset: 3px;
+}
+@media (hover: none) {
+  button:not(:disabled):hover {
+    filter: none;
+    box-shadow: none;
+    transform: none;
+  }
+}
