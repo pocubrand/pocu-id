@@ -35,6 +35,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const supabase = getSupabaseBrowser();
@@ -63,6 +64,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
       currentUserId = data.session.user.id;
       setEmail(data.session.user.email ?? '');
+      setIsAdmin(data.session.user.app_metadata?.pocu_role === 'admin');
       setLoading(false);
       void refreshUnreadCount(currentUserId);
     });
@@ -72,10 +74,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       if (!session) {
         currentUserId = null;
         setUnreadCount(0);
+        setIsAdmin(false);
         router.replace('/login');
       } else {
         currentUserId = session.user.id;
         setEmail(session.user.email ?? '');
+        setIsAdmin(session.user.app_metadata?.pocu_role === 'admin');
         setLoading(false);
         void refreshUnreadCount(currentUserId);
       }
@@ -132,6 +136,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </Link>
             );
           })}
+          {isAdmin && (
+            <Link href="/admin/" className={`dashboard-nav-link ${routeIsActive(pathname, '/admin') ? 'is-active' : ''}`}>
+              <ShieldIcon />
+              <span>Администрирование</span>
+            </Link>
+          )}
         </nav>
 
         <div className="dashboard-sidebar-bottom">
@@ -155,6 +165,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <PocuLogo size={34} />
           </Link>
           <div className="dashboard-topbar-actions">
+            {isAdmin && <Link href="/admin/" className="dashboard-notifications-button" aria-label="Администрирование"><ShieldIcon size={20} /></Link>}
             <Link
               href="/dashboard/notifications"
               className={`dashboard-notifications-button ${pathname === '/dashboard/notifications' ? 'is-active' : ''}`}

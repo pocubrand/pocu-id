@@ -1,0 +1,171 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { getSupabaseBrowser } from '@/lib/supabase-browser';
+
+type Tab = 'overview' | 'users' | 'deletions' | 'audit';
+type Overview = {
+  stats: { totalUsers: number; verifiedUsers: number; todayUsers: number; activeSessions: number; activeApps: number; pendingDeletions: number; recentLogins: number };
+  growth: { date: string; users: number }[];
+  deletionStatuses: Record<string, number>;
+};
+type AdminUser = { id: string; username: string; display_name: string | null; email: string | null; email_verified: boolean; created_at: string };
+type DeletionRequest = { id: string; user_id: string | null; status: string; requested_at: string; updated_at: string; completed_at: string | null; failure_code: string | null; profile: { id: string; username: string; display_name: string | null; email: string | null } | null };
+type AuditEvent = { id: string; actor_user_id: string | null; target_user_id: string | null; action: string; metadata: Record<string, unknown>; created_at: string };
+
+const labels: Record<string, string> = { requested: 'Новый запрос', reviewing: 'На проверке', processing: 'В обработке', awaiting_pocu_music: 'Ожидает Pocu Music', failed: 'Требует внимания', cancelled: 'Отменён', completed: 'Завершён' };
+const transitions: Record<string, string[]> = { requested: ['reviewing', 'cancelled'], reviewing: ['processing', 'awaiting_pocu_music', 'failed', 'cancelled'], processing: ['awaiting_pocu_music', 'failed'], awaiting_pocu_music: ['processing', 'failed'], failed: ['reviewing', 'processing'] };
+const tones: Record<string, string> = { requested: 'admin-status-new', reviewing: 'admin-status-review', processing: 'admin-status-progress', awaiting_pocu_music: 'admin-status-wait', failed: 'admin-status-failed', cancelled: 'admin-status-muted', completed: 'admin-status-done' };
+
+function dateLabel(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' });
+}
+function shortId(value: string | null) { return value ? value.slice(0, 8) : 'Удалён'; }
+
+export default function AdminPage() {
+  const supabase = getSupabaseBrowser();
+  const [tab, setTab] = useState<Tab>('overview');
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [deletions, setDeletions] = useState<DeletionRequest[]>([]);
+  const [events, setEvents] = useState<AuditEvent[]>([]);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const invoke = useCallback(async <T,>(action: string, extra: Record<string, unknown> = {}): Promise<T> => {
+    const { data, error: invokeError } = await supabase.functions.invoke('pocu-id-admin', { body: { action, ...extra } });
+    if (invokeError) throw new Error(invokeError.message || 'Не удалось связаться с административным сервисом.');
+    if (data?.error) {
+      const messages: Record<string, string> = {
+        admin_required: 'Для этого аккаунта не назначены права администратора.',
+        mfa_required: 'Для доступа к панели необходимо включить 2FA и пройти проверку.',
+        unauthorized: 'Сессия истекла. Войдите в Pocu ID заново.',
+      };
+      throw new Error(messages[data.error] || 'Административный сервис отклонил запрос.');
+    }
+    return data as T;
+  }, [supabase]);
+
+  const loadOverview = useCallback(async () => setOverview(await invoke<Overview>('overview')), [invoke]);
+  const loadUsers = useCallback(async (term = '') => setUsers((await invoke<{ users: AdminUser[] }>('users', { search: term })).users), [invoke]);
+  const loadDeletions = useCallback(async () => setDeletions((await invoke<{ requests: DeletionRequest[] }>('deletions')).requests), [invoke]);
+  const loadAudit = useCallback(async () => setEvents((await invoke<{ events: AuditEvent[] }>('audit')).events), [invoke]);
+
+  const refresh = useCallback(async () => {
+    setLoading(true); setError('');
+    try { await Promise.all([loadOverview(), loadUsers(''), loadDeletions(), loadAudit()]); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить административные данные.'); }
+    finally { setLoading(false); }
+  }, [loadAudit, loadDeletions, loadOverview, loadUsers]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh]);
+  useEffect(() => {
+    if (tab !== 'users') return;
+    const timer = window.setTimeout(() => { void loadUsers(search).catch(reason => setError(reason instanceof Error ? reason.message : 'Поиск не выполнен.')); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [search, tab, loadUsers]);
+
+  async function changeStatus(request: DeletionRequest, status: string) {
+    if (!window.confirm(`Изменить статус запроса на «${labels[status]}»?`)) return;
+    setBusyId(request.id); setError(''); setNotice('');
+    try {
+      await invoke('update_deletion_status', { request_id: request.id, status });
+      await Promise.all([loadDeletions(), loadOverview(), loadAudit()]);
+      setNotice('Статус запроса обновлён, действие записано в журнал.');
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось обновить статус.'); }
+    finally { setBusyId(''); }
+  }
+
+  const maxGrowth = useMemo(() => Math.max(1, ...(overview?.growth.map(item => item.users) ?? [1])), [overview]);
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'overview', label: 'Обзор' }, { id: 'users', label: 'Пользователи' },
+    { id: 'deletions', label: 'Удаление аккаунтов' }, { id: 'audit', label: 'Журнал действий' },
+  ];
+
+  return <main className="admin-shell">
+    <header className="admin-header">
+      <Link href="/dashboard/" className="admin-brand"><span className="admin-brand-mark">P</span><span><strong>POCU ID</strong><small>ADMIN CONSOLE</small></span></Link>
+      <div className="admin-header-right"><span className="admin-secure"><i /> Защищённая зона</span><Link href="/dashboard/" className="admin-back">В личный кабинет ↗</Link></div>
+    </header>
+    <div className="admin-content">
+      <div className="admin-heading">
+        <div><span className="admin-eyebrow">УПРАВЛЕНИЕ ЭКОСИСТЕМОЙ</span><h1>Администрирование</h1><p>Пользователи, безопасность и жизненный цикл аккаунтов Pocu ID.</p></div>
+        <button type="button" className="admin-refresh" onClick={() => void refresh()} disabled={loading}>↻ <span>Обновить</span></button>
+      </div>
+      <nav className="admin-tabs" aria-label="Разделы администратора">
+        {tabs.map(item => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={tab === item.id ? 'is-active' : ''}>{item.label}</button>)}
+      </nav>
+      {error && <div role="alert" className="admin-alert admin-alert-error"><strong>Не удалось выполнить запрос</strong><span>{error}</span></div>}
+      {notice && <div role="status" className="admin-alert admin-alert-success">{notice}</div>}
+      {loading ? <div className="admin-loading"><span className="admin-spinner" /> Проверяем права и загружаем данные…</div>
+      : error && !overview ? <section className="admin-access-card"><div className="admin-access-icon">⌑</div><h2>Доступ ограничен</h2><p>{error}</p><p className="admin-muted">Панель доступна только аккаунтам с серверной ролью администратора и подтверждённой двухфакторной аутентификацией.</p><Link href="/dashboard/security/" className="admin-primary-link">Настроить безопасность</Link></section>
+      : <>
+        {tab === 'overview' && overview && <section className="admin-view">
+          <div className="admin-stat-grid">
+            <Stat label="Всего пользователей" value={overview.stats.totalUsers} detail={`+${overview.stats.todayUsers} сегодня`} icon="♙" />
+            <Stat label="Подтверждённая почта" value={overview.stats.verifiedUsers} detail={overview.stats.totalUsers ? `${Math.round(overview.stats.verifiedUsers / overview.stats.totalUsers * 100)}% аудитории` : 'Пока нет аккаунтов'} icon="✓" />
+            <Stat label="Активные сеансы" value={overview.stats.activeSessions} detail="По данным Supabase Auth" icon="◉" />
+            <Stat label="Запросы на удаление" value={overview.stats.pendingDeletions} detail="Ожидают завершения" icon="⌫" alert={overview.stats.pendingDeletions > 0} />
+          </div>
+          <div className="admin-panel-grid">
+            <section className="admin-panel"><div className="admin-panel-title"><div><span className="admin-eyebrow">ДИНАМИКА</span><h2>Регистрации за 14 дней</h2></div><span className="admin-panel-meta">Новые аккаунты</span></div>
+              <div className="admin-growth-chart">{overview.growth.map(item => <div className="admin-growth-col" key={item.date} title={`${item.date}: ${item.users}`}><span className="admin-growth-value">{item.users || ''}</span><div className="admin-growth-track"><i style={{ height: `${Math.max(5, item.users / maxGrowth * 100)}%` }} /></div><small>{new Date(item.date + 'T12:00:00').toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })}</small></div>)}</div>
+            </section>
+            <section className="admin-panel"><div className="admin-panel-title"><div><span className="admin-eyebrow">ЭКОСИСТЕМА</span><h2>Текущая активность</h2></div></div>
+              <Metric label="Подключённые приложения" value={overview.stats.activeApps} /><Metric label="Входы за 14 дней" value={overview.stats.recentLogins} /><Metric label="Новые аккаунты сегодня" value={overview.stats.todayUsers} /><Metric label="Заявки на удаление" value={overview.stats.pendingDeletions} />
+            </section>
+          </div>
+          <section className="admin-panel"><div className="admin-panel-title"><div><span className="admin-eyebrow">ОБРАБОТКА ЗАЯВОК</span><h2>Статусы удаления</h2></div><button className="admin-text-button" onClick={() => setTab('deletions')}>Открыть очередь ↗</button></div>
+            <div className="admin-status-summary">{Object.entries(labels).map(([key, label]) => <div key={key} className="admin-status-summary-item"><i className={`admin-status-dot ${tones[key]}`} /><span>{label}</span><strong>{overview.deletionStatuses[key] ?? 0}</strong></div>)}</div>
+          </section>
+        </section>}
+
+        {tab === 'users' && <section className="admin-view"><div className="admin-panel">
+          <div className="admin-panel-title"><div><span className="admin-eyebrow">УЧЁТНЫЕ ЗАПИСИ</span><h2>Пользователи Pocu ID</h2></div><span className="admin-panel-meta">Последние 100 аккаунтов</span></div>
+          <input className="admin-search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Поиск по email, имени или username…" />
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Пользователь</th><th>Email</th><th>Статус</th><th>Регистрация</th><th>ID</th></tr></thead><tbody>
+            {users.map(user => <tr key={user.id}><td><strong>{user.display_name || user.username}</strong><small>@{user.username}</small></td><td>{user.email || '—'}</td><td><span className={user.email_verified ? 'admin-pill admin-pill-good' : 'admin-pill admin-pill-muted'}>{user.email_verified ? 'Подтверждён' : 'Не подтверждён'}</span></td><td>{dateLabel(user.created_at)}</td><td><code>{shortId(user.id)}</code></td></tr>)}
+            {!users.length && <tr><td colSpan={5} className="admin-empty">Пользователи не найдены.</td></tr>}
+          </tbody></table></div>
+        </div></section>}
+
+        {tab === 'deletions' && <section className="admin-view">
+          <div className="admin-panel"><div className="admin-panel-title"><div><span className="admin-eyebrow">ЖИЗНЕННЫЙ ЦИКЛ АККАУНТА</span><h2>Очередь запросов на удаление</h2><p>Статус меняется по мере прохождения проверок. Фактическое удаление пока не запускается из панели.</p></div><span className="admin-panel-meta">{deletions.length} записей</span></div>
+            <div className="admin-deletion-list">{deletions.map(request => <article className="admin-deletion-row" key={request.id}>
+              <div className="admin-deletion-main"><div className="admin-deletion-user"><strong>{request.profile?.display_name || request.profile?.username || 'Аккаунт удалён'}</strong><span>{request.profile?.email || 'Профиль больше недоступен'}</span></div><span className={`admin-status-pill ${tones[request.status] || 'admin-status-muted'}`}>{labels[request.status] || request.status}</span></div>
+              <div className="admin-deletion-meta"><span>Запрошено: {dateLabel(request.requested_at)}</span><span>ID: <code>{shortId(request.user_id)}</code></span><span>Обновлено: {dateLabel(request.updated_at)}</span></div>
+              {request.failure_code && <p className="admin-failure-note">Код ошибки: {request.failure_code}</p>}
+              {!!transitions[request.status]?.length && <div className="admin-actions">{transitions[request.status].map(next => <button key={next} type="button" disabled={busyId === request.id} onClick={() => void changeStatus(request, next)}>{busyId === request.id ? 'Сохраняем…' : labels[next]}</button>)}</div>}
+            </article>)}
+            {!deletions.length && <div className="admin-empty">Запросов на удаление пока нет.</div>}</div>
+          </div>
+          <div className="admin-note"><strong>Важно:</strong> статус «Завершён» нельзя выставить вручную. Он будет доступен только после внедрения и проверки полного процесса удаления Pocu ID и подтверждения обработки данных в Pocu Music.</div>
+        </section>}
+
+        {tab === 'audit' && <section className="admin-view"><div className="admin-panel">
+          <div className="admin-panel-title"><div><span className="admin-eyebrow">ПРОЗРАЧНОСТЬ</span><h2>Журнал действий администраторов</h2></div><span className="admin-panel-meta">Последние 50 событий</span></div>
+          <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Событие</th><th>Администратор</th><th>Аккаунт</th><th>Время</th></tr></thead><tbody>
+            {events.map(event => <tr key={event.id}><td><strong>{event.action === 'deletion_status_changed' ? 'Изменён статус удаления' : event.action}</strong><small>{String(event.metadata.from || '—')} → {String(event.metadata.to || '—')}</small></td><td><code>{shortId(event.actor_user_id)}</code></td><td><code>{shortId(event.target_user_id)}</code></td><td>{dateLabel(event.created_at)}</td></tr>)}
+            {!events.length && <tr><td colSpan={4} className="admin-empty">Административных действий пока нет.</td></tr>}
+          </tbody></table></div>
+        </div></section>}
+      </>}
+      <footer className="admin-footer">Pocu ID Admin · Доступ защищён серверной проверкой роли и MFA</footer>
+    </div>
+  </main>;
+}
+
+function Stat({ label, value, detail, icon, alert = false }: { label: string; value: number; detail: string; icon: string; alert?: boolean }) {
+  return <article className={`admin-stat-card ${alert ? 'is-alert' : ''}`}><div className="admin-stat-top"><span>{label}</span><i>{icon}</i></div><strong>{value.toLocaleString('ru-RU')}</strong><small>{detail}</small></article>;
+}
+function Metric({ label, value }: { label: string; value: number }) {
+  return <div className="admin-metric"><span>{label}</span><strong>{value.toLocaleString('ru-RU')}</strong></div>;
+}
