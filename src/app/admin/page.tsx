@@ -24,6 +24,18 @@ type AuditEvent = { id: string; actor_user_id: string | null; target_user_id: st
 const labels: Record<string, string> = { requested: 'Новый запрос', reviewing: 'На проверке', processing: 'В обработке', awaiting_pocu_music: 'Ожидает Pocu Music', failed: 'Требует внимания', cancelled: 'Отменён', completed: 'Завершён' };
 const transitions: Record<string, string[]> = { requested: ['reviewing', 'cancelled'], reviewing: ['processing', 'awaiting_pocu_music', 'failed', 'cancelled'], processing: ['awaiting_pocu_music', 'failed'], awaiting_pocu_music: ['processing', 'failed'], failed: ['reviewing', 'processing'] };
 const tones: Record<string, string> = { requested: 'admin-status-new', reviewing: 'admin-status-review', processing: 'admin-status-progress', awaiting_pocu_music: 'admin-status-wait', failed: 'admin-status-failed', cancelled: 'admin-status-muted', completed: 'admin-status-done' };
+const blockerLabels: Record<string, string> = {
+  request_not_found: 'Заявка не найдена.',
+  account_reference_missing: 'У заявки отсутствует связь с аккаунтом.',
+  account_not_found: 'Аккаунт не найден в Supabase Auth.',
+  request_must_be_in_review: 'Переведите заявку в статус «На проверке».',
+  auth_sessions_must_be_revoked: 'Сначала необходимо отозвать все сеансы Supabase Auth.',
+  pocu_id_sessions_must_be_revoked: 'Сначала необходимо отозвать все активные сеансы Pocu ID.',
+  connected_apps_must_be_revoked: 'Сначала необходимо отозвать подключения приложений.',
+  pocu_music_handshake_required: 'Для Pocu Music требуется отдельное согласование удаления данных.',
+  pending_authorization_codes_must_expire_or_be_revoked: 'Есть действующие OAuth-коды авторизации.',
+  avatar_objects_must_be_removed: 'Перед удалением необходимо удалить файлы аватаров из хранилища.',
+};
 
 function dateLabel(value: string) {
   const date = new Date(value);
@@ -188,7 +200,7 @@ export default function AdminPage() {
                 <div>Подключённые приложения: {preflights[request.id].checks.activeConnectedApps}</div>
                 <div>Ожидающие OAuth-коды: {preflights[request.id].checks.pendingAuthorizationCodes} · Файлы аватаров: {preflights[request.id].checks.avatarObjects}</div>
                 {preflights[request.id].checks.activePocuMusicConnections.length > 0 && <div>Подключение Pocu Music требует отдельного согласованного процесса.</div>}
-                {preflights[request.id].blockers.length > 0 && <div>Блокирующие условия: {preflights[request.id].blockers.join(', ')}</div>}
+                {preflights[request.id].blockers.length > 0 && <div><strong>Что необходимо сделать:</strong><ul>{preflights[request.id].blockers.map(blocker => <li key={blocker}>{blockerLabels[blocker] || 'Дополнительная проверка: ' + blocker}</li>)}</ul></div>}
                 <small>{preflights[request.id].note}</small>
               </div>}
               {!!transitions[request.status]?.length && <div className="admin-actions">{transitions[request.status].map(next => <button key={next} type="button" disabled={busyId === request.id} onClick={() => void changeStatus(request, next)}>{busyId === request.id ? 'Сохраняем…' : labels[next]}</button>)}</div>}
