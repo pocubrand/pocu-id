@@ -1751,3 +1751,129 @@ body * {
   background: rgba(136,107,242,.1);
 }
 [data-theme="light"] .dashboard-sidebar-bottom { border-color: rgba(15,18,32,.08); }
+
+
+/* Final dashboard navigation and scrollbar refinements. */
+html, body {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.dashboard-shell::-webkit-scrollbar,
+.dashboard-shell *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.dashboard-shell,
+.dashboard-shell * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+/* The sign-out action stays visible on desktop and mobile. */
+.dashboard-logout-button {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(248,113,133,.2);
+  border-radius: 1.1rem;
+  color: rgba(255,190,198,.88);
+  background: rgba(248,113,133,.07);
+  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.dashboard-logout-button:hover:not(:disabled) {
+  color: #fff;
+  border-color: rgba(248,113,133,.42);
+  background: rgba(248,113,133,.16);
+  box-shadow: 0 0 0 3px rgba(248,113,133,.1), 0 8px 22px rgba(0,0,0,.14);
+}
+.dashboard-logout-button:active:not(:disabled) { transform: scale(.94); }
+.dashboard-logout-button:disabled { opacity: .55; cursor: wait; }
+.dashboard-logout-button svg { width: 1.35rem; height: 1.35rem; }
+
+/* Collapse/expand is a normal navigation row below Profile. */
+.dashboard-sidebar-toggle {
+  position: static !important;
+  display: flex !important;
+  width: 100% !important;
+  min-height: 3rem;
+  height: auto !important;
+  justify-content: flex-start;
+  margin-top: .2rem;
+  padding: .7rem .85rem;
+  border: 1px solid transparent;
+  border-radius: .9rem;
+  color: rgba(165,177,204,.68);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.dashboard-sidebar-toggle:hover {
+  color: #f4f1ff;
+  border-color: rgba(169,150,255,.13);
+  background: rgba(136,107,242,.09);
+}
+.dashboard-sidebar-toggle svg { width: 1.15rem; height: 1.15rem; flex: 0 0 auto; }
+.dashboard-sidebar-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle {
+  position: static !important;
+  width: 100% !important;
+  height: auto !important;
+  justify-content: center;
+  padding: .7rem;
+}
+.dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle span { display: none; }
+.dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle svg { width: 1.25rem; height: 1.25rem; }
+[data-theme="light"] .dashboard-sidebar-toggle {
+  color: rgba(55,65,88,.72);
+  border-color: transparent;
+  background: transparent;
+}
+[data-theme="light"] .dashboard-sidebar-toggle:hover {
+  color: #292044;
+  border-color: rgba(136,107,242,.16);
+  background: rgba(136,107,242,.08);
+}
+[data-theme="light"] .dashboard-logout-button {
+  color: #bd526a;
+  border-color: rgba(190,65,95,.2);
+  background: rgba(190,65,95,.06);
+}
+[data-theme="light"] .dashboard-logout-button:hover:not(:disabled) {
+  color: #a52e4c;
+  border-color: rgba(190,65,95,.34);
+  background: rgba(190,65,95,.1);
+}
+@media (min-width: 1280px) {
+  .dashboard-logout-button { width: 3.5rem; height: 3.5rem; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .dashboard-logout-button { width: 3.15rem; height: 3.15rem; }
+}
+@media (max-width: 1023px) {
+  .dashboard-logout-button {
+    width: 2.45rem;
+    height: 2.45rem;
+    border-radius: 50%;
+  }
+  .dashboard-logout-button svg { width: 1.1rem; height: 1.1rem; }
+}
+
+/* Hide visual scroll tracks everywhere while preserving native scrolling. */
+* {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-thumb {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}

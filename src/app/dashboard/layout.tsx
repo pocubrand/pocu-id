@@ -142,16 +142,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <aside className="dashboard-sidebar">
         <div className="dashboard-brand-row">
           <Link href="/dashboard" className="dashboard-brand" aria-label="Pocu ID — главная">
-            <PocuLogo size={38} />
+            <PocuLogo size={38} withText={!sidebarCollapsed} />
           </Link>
-          <button type="button" className="dashboard-sidebar-toggle" onClick={toggleSidebar}
-            aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
-            aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}>
-            <ChevronRightIcon className={!sidebarCollapsed ? 'is-expanded' : ''} />
-          </button>
         </div>
 
-        <div className="dashboard-nav-caption">ЛИЧНЫЙ КАБИНЕТ</div>
         <nav className="dashboard-nav" aria-label="Основная навигация">
           {desktopNav.map(({ href, label, icon: Icon }) => {
             const active = routeIsActive(pathname, href);
@@ -178,6 +172,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <span>Профиль</span>
             {routeIsActive(pathname, '/dashboard/profile') && <span className="dashboard-nav-indicator" />}
           </Link>
+          <button
+            type="button"
+            className="dashboard-nav-link dashboard-sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-label={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+            aria-expanded={!sidebarCollapsed}
+            title={sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}
+          >
+            <ChevronRightIcon className={!sidebarCollapsed ? 'is-expanded' : ''} />
+            <span>{sidebarCollapsed ? 'Развернуть меню' : 'Свернуть меню'}</span>
+          </button>
         </div>
       </aside>
 
@@ -205,7 +210,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <SettingsIcon size={20} />
             </Link>
-            <button onClick={logout} disabled={loggingOut} className="dashboard-mobile-logout"
+            <button onClick={logout} disabled={loggingOut} className="dashboard-logout-button"
               aria-label={loggingOut ? 'Выполняется выход' : 'Выйти из аккаунта'}
               title={loggingOut ? 'Выполняется выход' : 'Выйти из аккаунта'}>
               <LogOutIcon size={20} />

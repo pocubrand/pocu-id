@@ -111,7 +111,7 @@ async function createPocuMusicDeletionAssertion(userId: string, requestId: strin
 
 async function deletePocuMusicAccount(userId: string, requestId: string) {
   const { data: musicConnections, error: connectionsError } = await admin.from("pocu_id_connected_apps")
-    .select("id").eq("user_id", userId).ilike("app_slug", "%music%").limit(10);
+    .select("id").eq("user_id", userId).ilike("app_slug", "%music%").is("revoked_at", null).limit(10);
   if (connectionsError) throw connectionsError;
   const hadMusicConnection = (musicConnections?.length ?? 0) > 0;
   const assertion = await createPocuMusicDeletionAssertion(userId, requestId);
