@@ -14,7 +14,6 @@ const nav = [
   { href: '/dashboard/profile', label: 'Профиль', icon: UserIcon },
   { href: '/dashboard/security', label: 'Безопасность', icon: ShieldIcon },
   { href: '/dashboard/apps', label: 'Приложения', icon: GridIcon },
-  { href: '/dashboard/settings', label: 'Настройки', icon: SettingsIcon },
 ];
 
 function normalizePath(path: string | null) {
@@ -102,7 +101,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.replace('/login');
   }
 
-  const moreActive = ['/dashboard/apps', '/dashboard/settings'].some((path) => routeIsActive(pathname, path));
+  const moreActive = routeIsActive(pathname, '/dashboard/apps');
   const activeTabIndex = pathname === '/dashboard/notifications' ? -1
     : moreOpen || moreActive ? 3
       : routeIsActive(pathname, '/dashboard/security') ? 2
@@ -169,6 +168,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <BellIcon size={20} />
               {unreadCount > 0 && <span className="dashboard-notification-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
             </Link>
+            <Link
+              href="/dashboard/settings"
+              className={`dashboard-notifications-button ${routeIsActive(pathname, '/dashboard/settings') ? 'is-active' : ''}`}
+              aria-label="Настройки"
+              aria-current={routeIsActive(pathname, '/dashboard/settings') ? 'page' : undefined}
+            >
+              <SettingsIcon size={20} />
+            </Link>
             <button onClick={logout} disabled={loggingOut} className="dashboard-mobile-logout">
               {loggingOut ? 'Выход…' : 'Выйти'}
             </button>
@@ -180,7 +187,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {moreOpen && (
           <div className="dashboard-more-backdrop" onClick={() => setMoreOpen(false)}>
             <nav className="dashboard-more-menu" aria-label="Дополнительные разделы" onClick={(event) => event.stopPropagation()}>
-              {[nav[3], nav[4]].map(({ href, label, icon: Icon }) => {
+              {[nav[3]].map(({ href, label, icon: Icon }) => {
                 const active = routeIsActive(pathname, href);
                 return (
                   <Link key={href} href={href} onClick={() => setMoreOpen(false)} className={`dashboard-more-link ${active ? 'is-active' : ''}`}>
