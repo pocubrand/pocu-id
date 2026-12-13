@@ -95,6 +95,11 @@ export default function AdminPage() {
     setBusyId(request.id); setError(''); setNotice('');
     try {
       await invoke('update_deletion_status', { request_id: request.id, status });
+      setPreflights(current => {
+        const next = { ...current };
+        delete next[request.id];
+        return next;
+      });
       await Promise.all([loadDeletions(), loadOverview(), loadAudit()]);
       setNotice('Статус запроса обновлён, действие записано в журнал.');
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Не удалось обновить статус.'); }
@@ -103,6 +108,11 @@ export default function AdminPage() {
 
   async function runDeletionPreflight(request: DeletionRequest) {
     setPreflightBusyId(request.id); setError(''); setNotice('');
+    setPreflights(current => {
+      const next = { ...current };
+      delete next[request.id];
+      return next;
+    });
     try {
       const result = await invoke<{ preflight: DeletionPreflight }>('deletion_preflight', { request_id: request.id });
       setPreflights(current => ({ ...current, [request.id]: result.preflight }));

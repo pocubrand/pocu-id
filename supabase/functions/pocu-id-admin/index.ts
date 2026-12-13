@@ -98,7 +98,7 @@ async function listDeletions() {
     .order("requested_at", { ascending: false }).limit(100);
   if (error) throw error;
   const ids = [...new Set((data ?? []).map(row => row.user_id).filter(Boolean))] as string[];
-  let profiles: any[] = [];
+  let profiles: { id: string; username: string; display_name: string | null; email: string | null }[] = [];
   if (ids.length) {
     const result = await admin.from("pocu_id_profiles").select("id,username,display_name,email").in("id", ids);
     if (result.error) throw result.error;
@@ -137,8 +137,20 @@ async function deletionPreflight(requestId: string) {
   const { data: request, error: requestError } = await admin.from("pocu_id_deletion_requests")
     .select("id,user_id,status,requested_at").eq("id", requestId).maybeSingle();
   if (requestError) throw requestError;
-  if (!request) return { canProceed: false, reason: "request_not_found" };
-  if (!request.user_id) return { canProceed: false, reason: "account_reference_missing", request };
+  if (!request) return {
+    request: { id: requestId, status: "not_found" },
+    checks: { accountExists: false, requestInReview: false, authSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
+    canProceed: false,
+    blockers: ["request_not_found"],
+    note: "Запрос не найден. Проверка не изменила данные.",
+  };
+  if (!request.user_id) return {
+    request: { id: request.id, status: request.status },
+    checks: { accountExists: false, requestInReview: request.status === "reviewing", authSessionsToRevoke: 0, activeConnectedApps: 0, activePocuMusicConnections: [], pendingAuthorizationCodes: 0, avatarObjects: 0 },
+    canProceed: false,
+    blockers: ["account_reference_missing"],
+    note: "У запроса больше нет связи с аккаунтом. Проверка не изменила данные.",
+  };
   const userId = request.user_id;
 
   const [userResult, sessionsResult, appsResult, codesResult, avatarObjects] = await Promise.all([
