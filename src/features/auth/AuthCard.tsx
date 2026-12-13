@@ -47,6 +47,15 @@ export function AuthCard() {
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  useEffect(() => {
+    const handleCallbackError = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail;
+      if (message) setError(message);
+    };
+    window.addEventListener('pocu-auth-callback-error', handleCallbackError);
+    return () => window.removeEventListener('pocu-auth-callback-error', handleCallbackError);
+  }, []);
+
   const reset = () => {
     setError(null);
     setFieldErrors({});
