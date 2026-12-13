@@ -71,6 +71,12 @@ async function getUserFromBearer(req: Request) {
   const { data, error } = await admin.auth.getUser(auth.slice(7));
   return error ? null : data.user;
 }
+async function hasPendingDeletion(userId: string) {
+  const { data, error } = await admin.from("pocu_id_user_settings")
+    .select("delete_requested_at").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return !!data?.delete_requested_at;
+}
 async function verifyPkce(verifier: string, challenge: string) {
   return b64url(await sha256(verifier)) === challenge;
 }
@@ -128,6 +134,7 @@ async function authorizeGet(req: Request) {
 async function authorizePost(req: Request) {
   const user = await getUserFromBearer(req);
   if (!user) return json({ error: "unauthorized" }, 401);
+  if (await hasPendingDeletion(user.id)) return json({ error: "account_deletion_pending" }, 403);
   const body = await readBody(req);
   const clientId = String(body.client_id ?? "");
   const redirectUri = String(body.redirect_uri ?? "");
@@ -170,12 +177,14 @@ async function tokenPost(req: Request) {
   const codeHash = await hashHex(code);
   const { data: record } = await admin.from("pocu_id_authorization_codes").select("*").eq("code_hash", codeHash).eq("client_id", client.client_id).maybeSingle();
   if (!record || record.used_at || new Date(record.expires_at).getTime() < Date.now() || record.redirect_uri !== redirectUri) return json({ error: "invalid_grant" }, 400);
+  if (await hasPendingDeletion(record.user_id)) return json({ error: "account_deletion_pending" }, 400);
   if (record.code_challenge && (!verifier || !await verifyPkce(verifier, record.code_challenge))) return json({ error: "invalid_grant", error_description: "PKCE verification failed" }, 400);
   if (client.is_public && !record.code_challenge) return json({ error: "invalid_grant", error_description: "PKCE required" }, 400);
   const { data: consumed, error: consumeError } = await admin.from("pocu_id_authorization_codes").update({ used_at: new Date().toISOString() }).eq("code_hash", codeHash).is("used_at", null).gt("expires_at", new Date().toISOString()).select("user_id,scopes,nonce").maybeSingle();
   if (consumeError || !consumed) return json({ error: "invalid_grant" }, 400);
   const { data: user } = await admin.auth.admin.getUserById(consumed.user_id);
   if (!user.user) return json({ error: "invalid_grant" }, 400);
+  if (await hasPendingDeletion(consumed.user_id)) return json({ error: "account_deletion_pending" }, 400);
   const { data: profile } = await admin.from("pocu_id_profiles").select("username,display_name,avatar_url,email_verified").eq("id", user.user.id).maybeSingle();
   const now = Math.floor(Date.now()/1000);
   const { key, kid } = await getSigningKey();
