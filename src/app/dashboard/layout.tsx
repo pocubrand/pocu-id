@@ -41,6 +41,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     const supabase = getSupabaseBrowser();
     let active = true;
+    let currentUserId: string | null = null;
 
     const refreshUnreadCount = async (userId: string) => {
       const { count, error } = await supabase
@@ -51,31 +52,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       if (active && !error) setUnreadCount(count ?? 0);
     };
 
+    const handleNotificationsUpdated = () => {
+      if (currentUserId) void refreshUnreadCount(currentUserId);
+    };
+    window.addEventListener('pocu-notifications-updated', handleNotificationsUpdated);
+
     supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
       if (error || !data.session) {
         router.replace('/login');
         return;
       }
+      currentUserId = data.session.user.id;
       setEmail(data.session.user.email ?? '');
       setLoading(false);
-      void refreshUnreadCount(data.session.user.id);
+      void refreshUnreadCount(currentUserId);
     });
 
     const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       if (!session) {
+        currentUserId = null;
         setUnreadCount(0);
         router.replace('/login');
       } else {
+        currentUserId = session.user.id;
         setEmail(session.user.email ?? '');
         setLoading(false);
-        void refreshUnreadCount(session.user.id);
+        void refreshUnreadCount(currentUserId);
       }
     });
 
     return () => {
       active = false;
+      window.removeEventListener('pocu-notifications-updated', handleNotificationsUpdated);
       subscription.subscription.unsubscribe();
     };
   }, [router, pathname]);
