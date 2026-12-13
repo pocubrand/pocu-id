@@ -22,10 +22,29 @@ type HistoryItem = {
 };
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleString('ru-RU', {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Дата не определена';
+  return date.toLocaleString('ru-RU', {
     day: 'numeric', month: 'short', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
+}
+
+function describeDevice(userAgent: string | null) {
+  if (!userAgent) return 'Неизвестное устройство';
+  const os = /iPhone|iPad|iPod/i.test(userAgent) ? 'iOS'
+    : /Android/i.test(userAgent) ? 'Android'
+    : /Windows/i.test(userAgent) ? 'Windows'
+    : /Mac OS|Macintosh/i.test(userAgent) ? 'macOS'
+    : /Linux/i.test(userAgent) ? 'Linux'
+    : 'Устройство';
+  const browser = /EdgA?\//i.test(userAgent) || /EdgiOS/i.test(userAgent) ? 'Edge'
+    : /FxiOS/i.test(userAgent) || /Firefox\//i.test(userAgent) ? 'Firefox'
+    : /OPR\//i.test(userAgent) || /OPiOS/i.test(userAgent) ? 'Opera'
+    : /CriOS/i.test(userAgent) || (/Chrome\//i.test(userAgent) && !/Edg/i.test(userAgent)) ? 'Chrome'
+    : /Safari\//i.test(userAgent) ? 'Safari'
+    : 'Браузер';
+  return `${os} · ${browser}`;
 }
 
 export function SessionsPanel() {
@@ -162,13 +181,17 @@ export function SessionsPanel() {
         ) : (
           <div className="mt-3 space-y-2">
             {history.map((item) => (
-              <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-2 text-xs">
-                <span className="text-[var(--color-pocu-text)]">
-                  <span className={item.success ? 'text-emerald-400' : 'text-red-400'}>●</span>
-                  {' '}{item.success ? 'Успешный вход' : 'Неудачная попытка'}
-                  {' · '}{item.ip_address || 'IP не определён'}
-                </span>
-                <span className="text-[var(--color-pocu-muted)]">{formatDate(item.created_at)}</span>
+              <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg px-2 py-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-medium text-[var(--color-pocu-text)]">
+                    <span className={item.success ? 'text-emerald-400' : 'text-red-400'}>●</span>
+                    {' '}{item.success ? 'Успешный вход' : 'Неудачная попытка'}
+                  </p>
+                  <p className="mt-1 text-[var(--color-pocu-muted)]">
+                    {describeDevice(item.user_agent)} · {item.ip_address || 'IP не определён'}
+                  </p>
+                </div>
+                <span className="shrink-0 text-[var(--color-pocu-muted)]">{formatDate(item.created_at)}</span>
               </div>
             ))}
           </div>
