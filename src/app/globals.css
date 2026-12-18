@@ -2694,3 +2694,72 @@ html { font-size: 17px; }
   .dashboard-shell.is-sidebar-collapsed .dashboard-nav-link { padding: .65rem !important; }
   .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle { padding: .7rem !important; }
 }
+
+/* Exact Pocu Music mobile tab bar glass + spring bubble treatment. */
+@media (max-width: 1023px) {
+  .dashboard-tabbar {
+    height: 62px !important;
+    min-height: 62px !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: calc(2px + env(safe-area-inset-bottom)) !important;
+    padding: 0 8px !important;
+    gap: 0 !important;
+    border: 0 !important;
+    border-radius: 24px !important;
+    background: rgba(255,255,255,.06) !important;
+    -webkit-backdrop-filter: blur(30px) saturate(180%) !important;
+    backdrop-filter: blur(30px) saturate(180%) !important;
+    box-shadow: 0 16px 44px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.09), inset 0 1px 0 rgba(255,255,255,.07) !important;
+    isolation: isolate;
+    overflow: visible;
+  }
+  .dashboard-tabbar::before { display: none !important; }
+  .dashboard-tab-bubble {
+    position: absolute !important;
+    z-index: 1 !important;
+    top: 50% !important;
+    left: 8px !important;
+    width: calc((100% - 16px) / 4) !important;
+    height: 42px !important;
+    border-radius: 999px !important;
+    pointer-events: none !important;
+    background: rgba(255,255,255,.10) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+    backdrop-filter: blur(16px) saturate(180%) !important;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), inset 3px 0 10px -4px rgba(255,45,85,.85), inset -3px 0 10px -4px rgba(45,170,255,.85), 0 6px 20px rgba(0,0,0,.48), 0 0 24px rgba(124,92,255,.22) !important;
+    transition: transform .58s cubic-bezier(.2,1.35,.4,1) !important;
+    will-change: transform;
+  }
+  .dashboard-tab-link {
+    position: relative !important;
+    z-index: 2 !important;
+    flex: 1 1 0 !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: #fff !important;
+    opacity: .62 !important;
+    transition: transform .5s cubic-bezier(.22,1.15,.36,1), opacity .25s ease !important;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dashboard-tab-link.is-active { color: #fff !important; opacity: 1 !important; }
+  .dashboard-tab-link:active { transform: scale(.9) !important; }
+  .dashboard-tab-icon { width: 46px !important; height: 46px !important; }
+  .dashboard-tab-icon svg { width: 26px !important; height: 26px !important; }
+}
+[data-theme="light"] .dashboard-tabbar {
+  background: rgba(255,255,255,.72) !important;
+  box-shadow: 0 16px 44px rgba(30,35,55,.16), inset 0 0 0 1px rgba(255,255,255,.88), inset 0 1px 0 rgba(255,255,255,.96) !important;
+}
+[data-theme="light"] .dashboard-tab-bubble {
+  background: rgba(255,255,255,.48) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.72), inset 3px 0 10px -4px rgba(255,45,85,.35), inset -3px 0 10px -4px rgba(45,170,255,.35), 0 6px 20px rgba(50,55,80,.12), 0 0 24px rgba(124,92,255,.12) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tab-bubble, .dashboard-tab-link { transition: none !important; }
+}
