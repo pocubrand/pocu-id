@@ -276,7 +276,7 @@ export function AuthCard() {
               <p className="text-sm text-[var(--color-pocu-muted)]">{resetSent ? 'Письмо отправлено. Откройте ссылку из письма на этом устройстве, чтобы задать новый пароль.' : 'Укажите email аккаунта. Мы отправим ссылку для восстановления пароля.'}</p>
               <Field label="Email" type="email" value={form.email} onChange={update('email')} placeholder="you@example.com" autoComplete="email" icon={<MailIcon />} />
               <button type="submit" disabled={loading || !form.email.trim() || resetSent} className="btn-primary">{loading ? 'Отправляем…' : resetSent ? 'Письмо отправлено' : 'Отправить ссылку'}</button>
-              <button type="button" onClick={()=>{setResetMode(false);setResetSent(false);setResetLinkReady(false);reset();}} className="w-full text-xs text-[var(--color-pocu-muted)]">Вернуться ко входу</button>
+              <button type="button" onClick={()=>{setResetMode(false);setResetSent(false);setResetLinkReady(false);reset();}} className="pocu-text-action w-full text-xs text-[var(--color-pocu-muted)]">Вернуться ко входу</button>
             </form>
           ) : twoFaToken ? (
             <form onSubmit={submit2fa} className="space-y-4">
@@ -310,7 +310,7 @@ export function AuthCard() {
                   setTwoFaCode('');
                   reset();
                 }}
-                className="w-full text-[12.5px] text-[var(--color-pocu-muted)] hover:text-white"
+                className="pocu-text-action w-full text-[12.5px] text-[var(--color-pocu-muted)] hover:text-white"
               >
                 ← Вернуться к вводу пароля
               </button>
@@ -360,7 +360,7 @@ export function AuthCard() {
                         <button
                           type="button"
                           onClick={() => { reset(); setResetMode(true); }}
-                          className="text-[12px] text-[var(--color-pocu-muted)] hover:text-[var(--color-pocu-text)] transition-colors"
+                          className="pocu-text-action text-[12px] text-[var(--color-pocu-muted)] hover:text-[var(--color-pocu-text)] transition-colors"
                         >
                           Забыли пароль?
                         </button>
@@ -413,7 +413,7 @@ export function AuthCard() {
                 <button
                   type="button"
                   onClick={() => switchMode(isLogin ? 'register' : 'login')}
-                  className="text-[13px] font-medium text-[#a78bfa] hover:text-[#c4b5fd] transition-colors"
+                  className="pocu-text-action text-[13px] font-medium text-[#a78bfa] hover:text-[#c4b5fd] transition-colors"
                 >
                   {isLogin ? 'Создать аккаунт' : 'Войти'}
                 </button>

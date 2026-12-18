@@ -1877,3 +1877,820 @@ body::-webkit-scrollbar,
   height: 0 !important;
   background: transparent !important;
 }
+
+
+/* ================================================================
+   POCU DESIGN SYSTEM — aligned with Pocu Music
+   Shared glass surfaces, controls, motion and accent language.
+   Layout and Pocu ID navigation remain intentionally unchanged.
+   ================================================================ */
+:root {
+  --pocu-ui-surface: rgba(30, 30, 38, .78);
+  --pocu-ui-surface-strong: rgba(36, 36, 46, .88);
+  --pocu-ui-glass: rgba(255, 255, 255, .06);
+  --pocu-ui-border: rgba(255, 255, 255, .09);
+  --pocu-ui-highlight: rgba(255, 255, 255, .10);
+  --pocu-ui-blur: blur(30px) saturate(180%);
+  --pocu-ui-radius: 20px;
+  --pocu-ui-radius-control: 14px;
+  --pocu-ui-violet: #7c5cff;
+  --pocu-ui-pink: #ff409e;
+  --pocu-ui-blue: #3884ff;
+  --pocu-ui-spring: cubic-bezier(.22, 1.15, .36, 1);
+}
+[data-theme="light"] {
+  --pocu-ui-surface: rgba(255, 255, 255, .82);
+  --pocu-ui-surface-strong: rgba(255, 255, 255, .96);
+  --pocu-ui-glass: rgba(0, 0, 0, .045);
+  --pocu-ui-border: rgba(0, 0, 0, .09);
+  --pocu-ui-highlight: rgba(0, 0, 0, .065);
+}
+
+/* Cards and panels share Pocu Music's translucent material. */
+.dashboard-content .glass-card,
+.dashboard-content .settings-card,
+.dashboard-content .admin-stat-card,
+.dashboard-content .admin-panel,
+.dashboard-content .admin-access-card,
+.dashboard-content .dashboard-info-panel,
+.dashboard-content .dashboard-notifications-panel,
+.dashboard-content .dashboard-stat-card {
+  background: var(--pocu-ui-surface);
+  border: 1px solid var(--pocu-ui-border);
+  border-radius: var(--pocu-ui-radius);
+  -webkit-backdrop-filter: var(--pocu-ui-blur);
+  backdrop-filter: var(--pocu-ui-blur);
+  box-shadow: 0 12px 34px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.06);
+  transition: border-color .2s ease, background .2s ease, box-shadow .25s ease, transform .3s var(--pocu-ui-spring);
+}
+.dashboard-content .glass-card:hover,
+.dashboard-content .settings-card:hover,
+.dashboard-content .admin-stat-card:hover,
+.dashboard-content .admin-panel:hover,
+.dashboard-content .dashboard-info-panel:hover,
+.dashboard-content .dashboard-notifications-panel:hover {
+  border-color: rgba(167,139,250,.22);
+  box-shadow: 0 16px 38px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.dashboard-content .settings-card { padding: 1.35rem !important; }
+.dashboard-content .dashboard-hero {
+  border-radius: 22px;
+  border-color: rgba(167,139,250,.22);
+  box-shadow: 0 18px 48px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.07);
+}
+
+/* Primary actions use the same violet-to-blue language as Music. */
+.dashboard-content .btn-primary,
+.dashboard-content .dashboard-primary-link,
+.dashboard-content .admin-actions button:not(.admin-danger-button),
+.dashboard-content button.settings-choice[data-active="true"] {
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: var(--pocu-ui-radius-control);
+  color: #fff;
+  background: linear-gradient(135deg, #7c5cff 0%, #6d79f5 54%, #3884ff 100%);
+  box-shadow: 0 8px 24px rgba(124,92,255,.28), inset 0 1px 0 rgba(255,255,255,.18);
+  transition: transform .3s var(--pocu-ui-spring), box-shadow .2s ease, filter .2s ease;
+}
+.dashboard-content .btn-primary:hover:not(:disabled),
+.dashboard-content .dashboard-primary-link:hover,
+.dashboard-content .admin-actions button:not(.admin-danger-button):hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: saturate(1.12);
+  box-shadow: 0 12px 30px rgba(124,92,255,.36), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.dashboard-content .btn-primary:active:not(:disabled),
+.dashboard-content .dashboard-primary-link:active,
+.dashboard-content .admin-actions button:active:not(:disabled) {
+  transform: scale(.97);
+}
+.dashboard-content .dashboard-secondary-link,
+.dashboard-content .settings-choice,
+.dashboard-content .dashboard-security-card button,
+.dashboard-content .dashboard-security-sessions button,
+.dashboard-content .admin-tabs button,
+.dashboard-content .admin-text-button {
+  border-radius: var(--pocu-ui-radius-control);
+  transition: color .2s ease, background .2s ease, border-color .2s ease, transform .3s var(--pocu-ui-spring);
+}
+.dashboard-content .dashboard-secondary-link,
+.dashboard-content .settings-choice {
+  border: 1px solid var(--pocu-ui-border);
+  background: var(--pocu-ui-glass);
+  -webkit-backdrop-filter: var(--pocu-ui-blur);
+  backdrop-filter: var(--pocu-ui-blur);
+}
+.dashboard-content .dashboard-secondary-link:hover,
+.dashboard-content .settings-choice:hover:not(:disabled) {
+  border-color: rgba(167,139,250,.35);
+  background: rgba(124,92,255,.12);
+}
+.dashboard-content button:active:not(:disabled) { -webkit-tap-highlight-color: transparent; }
+.dashboard-content button:disabled { cursor: not-allowed; }
+
+/* Inputs, selects and textareas use the same inset-glass treatment. */
+.dashboard-content .glass-input,
+.dashboard-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.dashboard-content select,
+.dashboard-content textarea {
+  border: 1px solid var(--pocu-ui-border);
+  border-radius: var(--pocu-ui-radius-control);
+  background: var(--pocu-ui-glass);
+  color: var(--color-pocu-text);
+  transition: border-color .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.dashboard-content .glass-input:focus,
+.dashboard-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+.dashboard-content select:focus,
+.dashboard-content textarea:focus {
+  border-color: rgba(167,139,250,.58);
+  background: var(--pocu-ui-surface-strong);
+  box-shadow: 0 0 0 3px rgba(124,92,255,.14);
+  outline: none;
+}
+.dashboard-content input::placeholder,
+.dashboard-content textarea::placeholder { color: var(--color-pocu-muted); opacity: .72; }
+
+/* Sidebar and top actions: same soft surfaces and rounded interaction. */
+.dashboard-sidebar {
+  background: rgba(15, 15, 22, .82);
+  -webkit-backdrop-filter: var(--pocu-ui-blur);
+  backdrop-filter: var(--pocu-ui-blur);
+  border-right-color: var(--pocu-ui-border);
+}
+.dashboard-nav-link { border-radius: 14px; }
+.dashboard-nav-link:hover { background: var(--pocu-ui-highlight); }
+.dashboard-nav-link.is-active {
+  border-color: rgba(167,139,250,.22);
+  background: linear-gradient(120deg, rgba(124,92,255,.20), rgba(56,132,255,.09));
+}
+.dashboard-topbar { border-bottom-color: var(--pocu-ui-border); }
+.dashboard-notifications-button,
+.dashboard-topbar-actions > a,
+.dashboard-topbar-actions > button {
+  border-radius: 50%;
+  border-color: var(--pocu-ui-border);
+  background: var(--pocu-ui-glass);
+  -webkit-backdrop-filter: var(--pocu-ui-blur);
+  backdrop-filter: var(--pocu-ui-blur);
+  transition: transform .3s var(--pocu-ui-spring), background .2s ease, border-color .2s ease;
+}
+.dashboard-notifications-button:hover,
+.dashboard-topbar-actions > a:hover,
+.dashboard-topbar-actions > button:hover { background: var(--pocu-ui-highlight); border-color: rgba(167,139,250,.28); }
+.dashboard-notifications-button:active,
+.dashboard-topbar-actions > a:active,
+.dashboard-topbar-actions > button:active { transform: scale(.92); }
+
+/* Floating mobile navigation keeps its four-icon layout, with Music-like glass. */
+@media (max-width: 1023px) {
+  .dashboard-tabbar {
+    border-color: rgba(255,255,255,.20);
+    background: linear-gradient(155deg, rgba(255,255,255,.19), rgba(255,255,255,.055) 52%, rgba(255,255,255,.11)), rgba(30,30,38,.64);
+    -webkit-backdrop-filter: blur(34px) saturate(190%);
+    backdrop-filter: blur(34px) saturate(190%);
+    box-shadow: 0 16px 42px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .dashboard-tab-link { transition: transform .35s var(--pocu-ui-spring), background .2s ease, color .2s ease; }
+  .dashboard-tab-link:active { transform: scale(.9); }
+}
+[data-theme="light"] .dashboard-content .glass-card,
+[data-theme="light"] .dashboard-content .settings-card,
+[data-theme="light"] .dashboard-content .admin-stat-card,
+[data-theme="light"] .dashboard-content .admin-panel,
+[data-theme="light"] .dashboard-content .admin-access-card,
+[data-theme="light"] .dashboard-content .dashboard-info-panel,
+[data-theme="light"] .dashboard-content .dashboard-notifications-panel,
+[data-theme="light"] .dashboard-content .dashboard-stat-card {
+  border-color: var(--pocu-ui-border);
+  background: var(--pocu-ui-surface);
+  box-shadow: 0 10px 28px rgba(20,24,40,.08), inset 0 1px 0 rgba(255,255,255,.82);
+}
+[data-theme="light"] .dashboard-sidebar {
+  background: rgba(255,255,255,.82);
+  -webkit-backdrop-filter: var(--pocu-ui-blur);
+  backdrop-filter: var(--pocu-ui-blur);
+}
+[data-theme="light"] .dashboard-topbar {
+  background: rgba(242,242,245,.72);
+  -webkit-backdrop-filter: var(--pocu-ui-blur);
+  backdrop-filter: var(--pocu-ui-blur);
+}
+[data-theme="light"] .dashboard-content .dashboard-secondary-link,
+[data-theme="light"] .dashboard-content .settings-choice,
+[data-theme="light"] .dashboard-content .glass-input,
+[data-theme="light"] .dashboard-content input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+[data-theme="light"] .dashboard-content select,
+[data-theme="light"] .dashboard-content textarea {
+  color: var(--color-pocu-text);
+  background: rgba(255,255,255,.72);
+}
+[data-theme="light"] .dashboard-content .dashboard-hero {
+  box-shadow: 0 14px 36px rgba(20,24,40,.08), inset 0 1px 0 rgba(255,255,255,.9);
+}
+[data-theme="light"] .dashboard-tabbar {
+  border-color: rgba(255,255,255,.82);
+  background: linear-gradient(155deg, rgba(255,255,255,.82), rgba(255,255,255,.46) 52%, rgba(255,255,255,.66)), rgba(235,238,248,.72);
+  box-shadow: 0 14px 34px rgba(42,48,70,.14), inset 0 1px 0 rgba(255,255,255,.96);
+}
+@media (hover: none), (pointer: coarse) {
+  .dashboard-content .glass-card:hover,
+  .dashboard-content .settings-card:hover,
+  .dashboard-content .admin-stat-card:hover,
+  .dashboard-content .admin-panel:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-content .glass-card,
+  .dashboard-content .settings-card,
+  .dashboard-content button,
+  .dashboard-content a,
+  .dashboard-topbar-actions > a,
+  .dashboard-topbar-actions > button { transition: none !important; }
+}
+
+/* POCU UI refinement: borderless surfaces and clean text-button hover. */
+.dashboard-content .glass-card,
+.dashboard-content .settings-card,
+.dashboard-content .admin-stat-card,
+.dashboard-content .admin-panel,
+.dashboard-content .admin-access-card,
+.dashboard-content .dashboard-info-panel,
+.dashboard-content .dashboard-notifications-panel,
+.dashboard-content .dashboard-stat-card,
+.dashboard-content .dashboard-hero {
+  border: 0 !important;
+}
+
+.dashboard-content button,
+.dashboard-content a,
+.dashboard-topbar-actions > a,
+.dashboard-topbar-actions > button,
+.dashboard-notifications-button,
+.dashboard-tabbar {
+  border-color: transparent !important;
+}
+
+/* Text-only actions should never receive a rectangular hover tile. */
+.dashboard-content .admin-text-button,
+.dashboard-content .admin-tabs button,
+.dashboard-content .dashboard-security-card button,
+.dashboard-content .dashboard-security-sessions button,
+.dashboard-sidebar-toggle,
+.dashboard-nav-link,
+.dashboard-tab-link {
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none;
+  background-color: transparent !important;
+}
+
+.dashboard-content .admin-text-button:hover,
+.dashboard-content .admin-tabs button:hover,
+.dashboard-content .dashboard-security-card button:hover,
+.dashboard-content .dashboard-security-sessions button:hover,
+.dashboard-sidebar-toggle:hover,
+.dashboard-nav-link:hover,
+.dashboard-tab-link:hover {
+  border: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  transform: none;
+}
+
+/* Keep feedback on text actions subtle: color only, no square background. */
+.dashboard-content .admin-text-button:hover,
+.dashboard-content .admin-tabs button:hover,
+.dashboard-content .dashboard-security-card button:hover,
+.dashboard-content .dashboard-security-sessions button:hover,
+.dashboard-sidebar-toggle:hover,
+.dashboard-nav-link:hover,
+.dashboard-tab-link:hover {
+  filter: brightness(1.16);
+}
+
+/* Borderless primary and secondary controls; preserve their fills and shape. */
+.dashboard-content .btn-primary,
+.dashboard-content .dashboard-primary-link,
+.dashboard-content .dashboard-secondary-link,
+.dashboard-content .settings-choice,
+.dashboard-content .admin-actions button,
+.dashboard-topbar-actions > a,
+.dashboard-topbar-actions > button,
+.dashboard-notifications-button {
+  border: 0 !important;
+}
+
+/* Avoid browser tap/keyboard rectangles while retaining an accessible focus cue. */
+.dashboard-content button:focus:not(:focus-visible),
+.dashboard-content a:focus:not(:focus-visible) {
+  outline: none;
+}
+
+
+/* Compact text actions (e.g. notification read controls) stay text-only on hover. */
+.dashboard-content .pocu-text-action,
+.dashboard-content .pocu-text-action:hover:not(:disabled),
+.dashboard-content .pocu-text-action:active:not(:disabled) {
+  display: inline-flex !important;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  filter: none;
+}
+
+.dashboard-content .pocu-text-action:hover:not(:disabled) {
+  text-decoration: none;
+  opacity: .82;
+}
+
+.dashboard-content .pocu-text-action:focus-visible {
+  outline: 0 !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  box-shadow: none !important;
+}
+
+
+/* Shared text-only actions: no rectangular hover surface on auth or dashboard pages. */
+.pocu-text-action,
+.pocu-text-action:hover:not(:disabled),
+.pocu-text-action:active:not(:disabled) {
+  display: inline-flex !important;
+  width: auto !important;
+  min-height: 0 !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.pocu-text-action:hover:not(:disabled) { opacity: .82; }
+.pocu-text-action:focus-visible {
+  outline: 0 !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  box-shadow: none !important;
+}
+
+/* Restore the original rounded rectangular hover treatment in the desktop sidebar. */
+.dashboard-sidebar .dashboard-nav-link:hover {
+  color: #fff !important;
+  background: rgba(255,255,255,.055) !important;
+  border: 1px solid transparent !important;
+  border-radius: .9rem;
+  box-shadow: none !important;
+  transform: translateX(2px) !important;
+}
+.dashboard-sidebar .dashboard-nav-link.is-active,
+.dashboard-sidebar .dashboard-nav-link.is-active:hover {
+  color: #fff !important;
+  background: linear-gradient(100deg, rgba(136,107,242,.20), rgba(94,173,242,.075)) !important;
+  border: 1px solid rgba(151,131,255,.19) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 8px 24px rgba(43,32,104,.12) !important;
+  transform: none !important;
+}
+
+
+/* Auth segmented tabs: keep the animated pill as the only visual hover/active indicator. */
+.tab-switcher .tab-button:not(:disabled):hover {
+  filter: none;
+  box-shadow: none;
+  transform: none;
+  background: transparent;
+}
+.tab-switcher .tab-button:not(:disabled):active {
+  filter: none;
+  box-shadow: none;
+  transform: none;
+}
+
+
+/* Settings switches: no generic button lift, glow or rectangular hover flash. */
+.dashboard-content .settings-toggle:not(:disabled):hover,
+.dashboard-content .settings-toggle:not(:disabled):active {
+  filter: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  border-color: rgba(255,255,255,.065) !important;
+  background: transparent !important;
+}
+.dashboard-content .settings-toggle:not(:disabled):hover { color: var(--color-pocu-text); }
+.dashboard-content .settings-toggle span {
+  border: 0 !important;
+  box-shadow: none !important;
+  transition: background-color .18s ease, color .18s ease;
+}
+
+/* Sidebar collapse control: retain its rounded row hover without the global white focus-like ring. */
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover,
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):active {
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+  background: rgba(136,107,242,.12) !important;
+  color: #fff;
+}
+.dashboard-sidebar .dashboard-sidebar-toggle:focus:not(:focus-visible) { outline: none !important; }
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover,
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):active {
+  background: rgba(136,107,242,.09) !important;
+  color: #292044;
+}
+
+
+/* Simplify the overview hero: remove the avatar/particle/orbit/wordmark illustration. */
+.dashboard-overview .dashboard-hero-visual { display: none !important; }
+.dashboard-overview .dashboard-hero { justify-content: flex-start; }
+.dashboard-overview .dashboard-hero-copy { max-width: 100%; }
+.dashboard-overview .dashboard-hero-copy p { max-width: 44rem; padding-right: 0; }
+
+/* Final interaction and hero alignment refinements. */
+.dashboard-overview .dashboard-hero {
+  display: flex;
+  align-items: center !important;
+}
+.dashboard-overview .dashboard-hero-copy {
+  align-self: center;
+  margin-block: auto;
+}
+
+/* The collapse row mirrors the regular sidebar navigation hover. */
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover,
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):focus-visible {
+  color: #fff !important;
+  background: rgba(255,255,255,.055) !important;
+  border: 1px solid transparent !important;
+  border-radius: .9rem;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: translateX(2px) !important;
+}
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover,
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):focus-visible {
+  color: #25243b !important;
+  background: rgba(15,18,32,.045) !important;
+}
+
+/* Notification preference rows get a quiet hover fill, never a border. */
+.dashboard-content .settings-toggle:not(:disabled) {
+  border-color: transparent !important;
+  border-bottom-color: rgba(255,255,255,.065) !important;
+  border-radius: .7rem;
+  padding-inline: .65rem;
+  transition: color .18s ease, background-color .18s ease;
+}
+.dashboard-content .settings-toggle:not(:disabled):hover {
+  color: #f3efff !important;
+  background: rgba(136,107,242,.09) !important;
+  border-color: transparent !important;
+  border-bottom-color: rgba(255,255,255,.065) !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+.dashboard-content .settings-toggle:not(:disabled):hover span {
+  background-color: rgba(136,107,242,.24);
+}
+[data-theme="light"] .dashboard-content .settings-toggle:not(:disabled):hover {
+  color: #292044 !important;
+  background: rgba(136,107,242,.075) !important;
+  border-color: transparent !important;
+  border-bottom-color: rgba(15,18,32,.08) !important;
+}
+
+/* Correctly center the hero content within the full hero card height. */
+.dashboard-overview > .dashboard-hero {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center !important;
+  justify-content: stretch !important;
+  min-height: 17.5rem;
+}
+.dashboard-overview > .dashboard-hero > .dashboard-hero-copy {
+  align-self: center !important;
+  margin: 0 !important;
+  transform: none !important;
+}
+@media (max-width: 620px) {
+  .dashboard-overview > .dashboard-hero { min-height: 17.5rem; }
+}
+
+/* The collapse button inherits nav styling; explicitly suppress the global focus ring. */
+.dashboard-sidebar .dashboard-sidebar-toggle,
+.dashboard-sidebar .dashboard-sidebar-toggle:hover,
+.dashboard-sidebar .dashboard-sidebar-toggle:active,
+.dashboard-sidebar .dashboard-sidebar-toggle:focus,
+.dashboard-sidebar .dashboard-sidebar-toggle:focus-visible {
+  outline: 0 !important;
+  outline-offset: 0 !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+.dashboard-sidebar .dashboard-sidebar-toggle {
+  border-color: transparent !important;
+}
+.dashboard-sidebar .dashboard-sidebar-toggle:hover,
+.dashboard-sidebar .dashboard-sidebar-toggle:focus-visible {
+  color: #fff !important;
+  background: rgba(255,255,255,.055) !important;
+  border-color: transparent !important;
+  transform: translateX(2px) !important;
+}
+.dashboard-sidebar .dashboard-sidebar-toggle:active {
+  background: rgba(255,255,255,.075) !important;
+  border-color: transparent !important;
+  transform: translateX(2px) !important;
+}
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:hover,
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:focus-visible {
+  color: #25243b !important;
+  background: rgba(15,18,32,.045) !important;
+}
+
+
+/* Final dashboard polish: center the entire welcome content, not just its wrapper. */
+.dashboard-overview > .dashboard-hero {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 17.5rem !important;
+  padding: 2.25rem 2rem !important;
+  text-align: center !important;
+}
+.dashboard-overview > .dashboard-hero > .dashboard-hero-copy {
+  display: flex !important;
+  width: 100% !important;
+  max-width: 46rem !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: center !important;
+  margin: 0 auto !important;
+  text-align: center !important;
+}
+.dashboard-overview > .dashboard-hero > .dashboard-hero-copy h1,
+.dashboard-overview > .dashboard-hero > .dashboard-hero-copy p {
+  width: 100%;
+  max-width: 100% !important;
+  padding-inline: 0 !important;
+  text-align: center !important;
+}
+.dashboard-overview > .dashboard-hero .dashboard-hero-actions {
+  justify-content: center !important;
+  width: 100%;
+}
+@media (max-width: 620px) {
+  .dashboard-overview > .dashboard-hero {
+    min-height: 17.5rem !important;
+    padding: 1.75rem 1.15rem !important;
+  }
+}
+
+/* All sidebar rows share the same smooth spring-like hover as the collapse row. */
+.dashboard-sidebar .dashboard-nav-link,
+.dashboard-sidebar .dashboard-sidebar-toggle {
+  transition:
+    color .22s ease,
+    background-color .28s ease,
+    transform .38s cubic-bezier(.2,.8,.2,1),
+    box-shadow .28s ease !important;
+  will-change: transform, background-color;
+}
+.dashboard-sidebar .dashboard-nav-link:not(.is-active):hover,
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover {
+  background: rgba(255,255,255,.055) !important;
+  transform: translateX(2px) !important;
+}
+.dashboard-sidebar .dashboard-nav-link.is-active,
+.dashboard-sidebar .dashboard-nav-link.is-active:hover {
+  transition:
+    color .22s ease,
+    background .28s ease,
+    transform .38s cubic-bezier(.2,.8,.2,1) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sidebar .dashboard-nav-link,
+  .dashboard-sidebar .dashboard-sidebar-toggle {
+    transition: none !important;
+    will-change: auto;
+  }
+}
+
+/* Destructive actions use the same soft filled treatment as the avatar button,
+   with a restrained red tint instead of violet. */
+.dashboard-content .dashboard-security-danger-button,
+.dashboard-content .dashboard-danger-button,
+.dashboard-content button[class*="border-red-500"],
+.dashboard-content button[class*="bg-red-500"],
+.dashboard-content .admin-danger-button,
+.admin-actions .admin-danger-button {
+  border: 1px solid rgba(248,113,113,.28) !important;
+  border-radius: .9rem !important;
+  color: #fecaca !important;
+  background: rgba(239,68,68,.12) !important;
+  box-shadow: none !important;
+  transition:
+    background .2s ease,
+    border-color .2s ease,
+    color .2s ease,
+    transform .28s cubic-bezier(.2,.8,.2,1) !important;
+}
+.dashboard-content .dashboard-security-danger-button:hover:not(:disabled),
+.dashboard-content .dashboard-danger-button:hover:not(:disabled),
+.dashboard-content button[class*="border-red-500"]:hover:not(:disabled),
+.dashboard-content button[class*="bg-red-500"]:hover:not(:disabled),
+.dashboard-content .admin-danger-button:hover:not(:disabled),
+.admin-actions .admin-danger-button:hover:not(:disabled) {
+  border-color: rgba(248,113,113,.42) !important;
+  color: #fff1f2 !important;
+  background: rgba(239,68,68,.2) !important;
+  box-shadow: none !important;
+  transform: translateY(-1px);
+}
+.dashboard-content .dashboard-security-danger-button:active:not(:disabled),
+.dashboard-content .dashboard-danger-button:active:not(:disabled),
+.dashboard-content button[class*="border-red-500"]:active:not(:disabled),
+.dashboard-content button[class*="bg-red-500"]:active:not(:disabled),
+.dashboard-content .admin-danger-button:active:not(:disabled),
+.admin-actions .admin-danger-button:active:not(:disabled) {
+  background: rgba(239,68,68,.24) !important;
+  transform: scale(.98);
+}
+[data-theme="light"] .dashboard-content .dashboard-security-danger-button,
+[data-theme="light"] .dashboard-content .dashboard-danger-button,
+[data-theme="light"] .dashboard-content button[class*="border-red-500"],
+[data-theme="light"] .dashboard-content button[class*="bg-red-500"],
+[data-theme="light"] .dashboard-content .admin-danger-button,
+[data-theme="light"] .admin-actions .admin-danger-button {
+  border-color: rgba(220,38,38,.22) !important;
+  color: #b4232f !important;
+  background: rgba(239,68,68,.09) !important;
+}
+[data-theme="light"] .dashboard-content .dashboard-security-danger-button:hover:not(:disabled),
+[data-theme="light"] .dashboard-content .dashboard-danger-button:hover:not(:disabled),
+[data-theme="light"] .dashboard-content button[class*="border-red-500"]:hover:not(:disabled),
+[data-theme="light"] .dashboard-content button[class*="bg-red-500"]:hover:not(:disabled),
+[data-theme="light"] .dashboard-content .admin-danger-button:hover:not(:disabled),
+[data-theme="light"] .admin-actions .admin-danger-button:hover:not(:disabled) {
+  color: #991b1b !important;
+  background: rgba(239,68,68,.15) !important;
+}
+
+
+/* Match every sidebar navigation item to the collapse row's exact hover motion. */
+.dashboard-sidebar .dashboard-nav-link,
+.dashboard-sidebar .dashboard-sidebar-toggle {
+  transition:
+    color .18s ease,
+    background-color .18s ease,
+    transform .18s ease !important;
+}
+.dashboard-sidebar .dashboard-nav-link:not(.is-active):hover,
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover {
+  transform: translateX(2px) !important;
+  background: rgba(255,255,255,.055) !important;
+}
+.dashboard-sidebar .dashboard-nav-link:not(.is-active):active,
+.dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):active {
+  transform: translateX(2px) scale(.985) !important;
+}
+[data-theme="light"] .dashboard-sidebar .dashboard-nav-link:not(.is-active):hover,
+[data-theme="light"] .dashboard-sidebar .dashboard-sidebar-toggle:not(:disabled):hover {
+  background: rgba(15,18,32,.045) !important;
+}
+
+/* Destructive buttons keep the avatar-upload soft red fill, with no border at all. */
+.dashboard-content .dashboard-security-danger-button,
+.dashboard-content .dashboard-danger-button,
+.dashboard-content button[class*="border-red-500"],
+.dashboard-content button[class*="bg-red-500"],
+.dashboard-content .admin-danger-button,
+.admin-actions .admin-danger-button {
+  border: 0 !important;
+  outline: 0 !important;
+  background: rgba(239,68,68,.12) !important;
+}
+.dashboard-content .dashboard-security-danger-button:hover:not(:disabled),
+.dashboard-content .dashboard-danger-button:hover:not(:disabled),
+.dashboard-content button[class*="border-red-500"]:hover:not(:disabled),
+.dashboard-content button[class*="bg-red-500"]:hover:not(:disabled),
+.dashboard-content .admin-danger-button:hover:not(:disabled),
+.admin-actions .admin-danger-button:hover:not(:disabled) {
+  border: 0 !important;
+  background: rgba(239,68,68,.2) !important;
+}
+[data-theme="light"] .dashboard-content .dashboard-security-danger-button,
+[data-theme="light"] .dashboard-content .dashboard-danger-button,
+[data-theme="light"] .dashboard-content button[class*="border-red-500"],
+[data-theme="light"] .dashboard-content button[class*="bg-red-500"],
+[data-theme="light"] .dashboard-content .admin-danger-button,
+[data-theme="light"] .admin-actions .admin-danger-button {
+  border: 0 !important;
+}
+
+/* Pocu Music-inspired ambient background, typography and compact sidebar polish. */
+.orb { filter: blur(80px) !important; opacity: 1 !important; }
+.orb-1 {
+  top: -18% !important; left: -12% !important; width: 58vw !important; height: 58vw !important;
+  max-width: 760px !important; max-height: 760px !important;
+  background: radial-gradient(circle, rgba(124,92,255,.28), transparent 70%) !important;
+}
+.orb-2 {
+  top: -12% !important; right: -12% !important; bottom: auto !important; left: auto !important;
+  width: 52vw !important; height: 52vw !important; max-width: 700px !important; max-height: 700px !important;
+  background: radial-gradient(circle, rgba(255,64,158,.16), transparent 70%) !important;
+}
+.orb-3 {
+  top: auto !important; right: auto !important; bottom: -28% !important; left: 50% !important;
+  width: 70vw !important; height: 58vw !important; max-width: 900px !important; max-height: 680px !important;
+  background: radial-gradient(circle, rgba(56,132,255,.22), transparent 70%) !important;
+}
+
+/* A modest global scale-up plus a readable floor for micro-labels. */
+html { font-size: 17px; }
+.dashboard-eyebrow,
+.dashboard-nav-caption,
+.dashboard-brand-copy small,
+.dashboard-account-copy span,
+.dashboard-account-copy strong,
+.dashboard-stat-label,
+.dashboard-stat-detail,
+.dashboard-info-item > div,
+.dashboard-notification time,
+.dashboard-empty-state small,
+.admin-eyebrow,
+.admin-brand small,
+.admin-panel-meta,
+.admin-table th,
+.admin-table td small,
+.admin-deletion-user span,
+.admin-failure-note,
+.admin-note,
+.admin-pill,
+.admin-status-pill {
+  font-size: max(.76rem, 13px) !important;
+}
+.dashboard-nav-link { font-size: .94rem !important; }
+.dashboard-logout { font-size: .88rem !important; }
+.dashboard-brand-copy strong { font-size: .88rem !important; }
+.dashboard-sidebar svg { width: 1.28rem !important; height: 1.28rem !important; }
+.dashboard-logout svg { width: 1.2rem !important; height: 1.2rem !important; }
+.dashboard-content button svg,
+.dashboard-content a svg,
+.dashboard-mobile-header svg,
+.dashboard-mobile-nav svg,
+.admin-actions svg,
+.admin-tabs svg { width: 1.2em !important; height: 1.2em !important; }
+
+/* Narrower desktop rail; align its contents further toward the outer edge. */
+.dashboard-sidebar {
+  width: 248px !important;
+  padding: 1.4rem .55rem 1rem 1.35rem !important;
+}
+.dashboard-main { margin-left: 248px !important; }
+.dashboard-brand { padding-left: .25rem !important; padding-right: .1rem !important; }
+.dashboard-nav-caption { padding-left: .5rem !important; padding-right: .25rem !important; }
+.dashboard-nav-link { padding-left: .7rem !important; padding-right: .45rem !important; }
+.dashboard-sidebar-bottom { padding-left: .65rem !important; padding-right: .15rem !important; }
+.dashboard-account { padding-left: .15rem !important; padding-right: .05rem !important; }
+.dashboard-logout { padding-left: .65rem !important; padding-right: .4rem !important; }
+@media (max-width: 1023px) {
+  .dashboard-main { margin-left: 0 !important; }
+}
+
+/* Sidebar correction: preserve the collapse state while keeping the rail compact. */
+@media (min-width: 1024px) {
+  .dashboard-shell .dashboard-sidebar {
+    width: 248px !important;
+    padding: 1.4rem .8rem 1rem .65rem !important;
+  }
+  .dashboard-shell .dashboard-main { margin-left: 248px !important; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar {
+    width: 88px !important;
+    padding-inline: .65rem !important;
+  }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-main { margin-left: 88px !important; }
+  .dashboard-shell .dashboard-brand { padding-left: .1rem !important; padding-right: .1rem !important; }
+  .dashboard-shell .dashboard-nav-caption { padding-left: .2rem !important; padding-right: .1rem !important; }
+  .dashboard-shell .dashboard-nav-link { padding-left: .45rem !important; padding-right: .35rem !important; }
+  .dashboard-shell .dashboard-sidebar-bottom { padding-left: .3rem !important; padding-right: .1rem !important; }
+  .dashboard-shell .dashboard-account { padding-left: .1rem !important; padding-right: .05rem !important; }
+  .dashboard-shell .dashboard-logout { padding-left: .4rem !important; padding-right: .25rem !important; }
+  .dashboard-shell .dashboard-nav-link { font-size: .86rem !important; }
+  .dashboard-shell .dashboard-sidebar-toggle { font-size: .82rem !important; }
+  .dashboard-shell .dashboard-brand-copy strong { font-size: .82rem !important; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-nav-link { padding: .65rem !important; }
+  .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar-toggle { padding: .7rem !important; }
+}

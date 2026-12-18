@@ -73,7 +73,7 @@ export function NotificationsClient() {
           <button
             onClick={readAll}
             disabled={busy}
-            className="text-[12px] text-[var(--color-pocu-muted)] hover:text-white transition-colors disabled:opacity-60"
+            className="pocu-text-action text-[12px] text-[var(--color-pocu-muted)] hover:text-white transition-colors disabled:opacity-60"
           >
             Прочитать все
           </button>

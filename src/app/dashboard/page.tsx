@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase-browser';
 
@@ -73,35 +72,8 @@ export default function DashboardPage() {
     );
   }
 
-  const name = profile.display_name || profile.username || 'Пользователь';
-  const initials = name.slice(0, 1).toUpperCase();
-
   return (
     <div className="fade-up dashboard-overview">
-      <section className="dashboard-hero">
-        <div className="dashboard-hero-copy">
-          <span className="dashboard-eyebrow">ЛИЧНЫЙ КАБИНЕТ · POCU ID</span>
-          <h1 className="mt-3 text-3xl sm:text-[2.35rem] font-semibold">{name}</h1>
-          <p className="mt-3 max-w-xl text-sm leading-7 text-[var(--color-pocu-muted)]">
-            Ваш единый аккаунт для продуктов экосистемы Pocu. Здесь можно управлять профилем, безопасностью и подключёнными приложениями.
-          </p>
-          <div className="dashboard-hero-actions">
-            <Link href="/dashboard/profile" className="dashboard-primary-link">Настроить профиль <span aria-hidden="true">↗</span></Link>
-            <Link href="/dashboard/security" className="dashboard-secondary-link">Безопасность</Link>
-          </div>
-        </div>
-        <div className="dashboard-hero-visual" aria-hidden="true">
-          <div className="dashboard-hero-orbit dashboard-hero-orbit-one" />
-          <div className="dashboard-hero-orbit dashboard-hero-orbit-two" />
-          <div className="dashboard-hero-avatar">
-            {profile.avatar_url ? <Image src={profile.avatar_url} alt="" width={80} height={80} unoptimized /> : <span>{initials}</span>}
-          </div>
-          <div className="dashboard-hero-spark dashboard-hero-spark-one" />
-          <div className="dashboard-hero-spark dashboard-hero-spark-two" />
-          <span className="dashboard-hero-mark">POCU</span>
-        </div>
-      </section>
-
       {error && <p className="mb-5 text-sm text-amber-300">{error}</p>}
 
       <div className="dashboard-section-heading">
