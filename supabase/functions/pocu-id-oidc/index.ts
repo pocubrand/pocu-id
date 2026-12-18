@@ -68,8 +68,15 @@ async function getSigningKey() {
 async function getUserFromBearer(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
   if (!auth.startsWith("Bearer ")) return null;
-  const { data, error } = await admin.auth.getUser(auth.slice(7));
-  return error ? null : data.user;
+  const token = auth.slice(7);
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) return null;
+  try {
+    const claims = decodeJwtPart(token.split(".")[1]);
+    return { user: data.user, aal: claims.aal };
+  } catch {
+    return null;
+  }
 }
 async function hasPendingDeletion(userId: string) {
   const { data, error } = await admin.from("pocu_id_user_settings")
@@ -78,6 +85,8 @@ async function hasPendingDeletion(userId: string) {
   return !!data?.delete_requested_at;
 }
 async function verifyPkce(verifier: string, challenge: string) {
+  if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return false;
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) return false;
   return b64url(await sha256(verifier)) === challenge;
 }
 async function verifyAccessToken(token: string) {
@@ -132,8 +141,15 @@ async function authorizeGet(req: Request) {
   return Response.redirect(SITE + "/oauth/consent/?" + params.toString(), 302);
 }
 async function authorizePost(req: Request) {
-  const user = await getUserFromBearer(req);
-  if (!user) return json({ error: "unauthorized" }, 401);
+  const auth = await getUserFromBearer(req);
+  if (!auth) return json({ error: "unauthorized" }, 401);
+  const user = auth.user;
+  const { data: mfaEnabled, error: mfaError } = await admin.rpc(
+    "pocu_id_has_verified_mfa",
+    { p_user_id: user.id },
+  );
+  if (mfaError) throw mfaError;
+  if (mfaEnabled && auth.aal !== "aal2") return json({ error: "mfa_required" }, 403);
   if (await hasPendingDeletion(user.id)) return json({ error: "account_deletion_pending" }, 403);
   const body = await readBody(req);
   const clientId = String(body.client_id ?? "");
@@ -150,13 +166,15 @@ async function authorizePost(req: Request) {
   // Supabase Auth adds "openid" automatically; normalize duplicate scopes defensively.
   const scopes = [...new Set(String(body.scope ?? "openid").split(/\s+/).filter(Boolean))];
   if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400);
+  const registeredScopes = Array.isArray(client.scopes) ? client.scopes : ["openid"];
+  if (scopes.some(scope => !registeredScopes.includes(scope))) return json({ error: "invalid_scope" }, 400);
   const challenge = String(body.code_challenge ?? "");
   const method = String(body.code_challenge_method ?? "");
-  if (!challenge || method !== "S256") return json({ error: "invalid_request", error_description: "PKCE S256 required" }, 400);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || method !== "S256") return json({ error: "invalid_request", error_description: "PKCE S256 required" }, 400);
   const code = randomToken(32);
   const { error } = await admin.from("pocu_id_authorization_codes").insert({
     code_hash: await hashHex(code), client_id: clientId, user_id: user.id, redirect_uri: redirectUri,
-    scopes, code_challenge: challenge || null, nonce: String(body.nonce ?? "") || null,
+    scopes, code_challenge: challenge || null, nonce: String(body.nonce ?? "") || null, auth_aal: auth.aal === "aal2" ? "aal2" : "aal1",
     expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
   });
   if (error) return json({ error: "server_error" }, 500);
@@ -178,6 +196,19 @@ async function tokenPost(req: Request) {
   const { data: record } = await admin.from("pocu_id_authorization_codes").select("*").eq("code_hash", codeHash).eq("client_id", client.client_id).maybeSingle();
   if (!record || record.used_at || new Date(record.expires_at).getTime() < Date.now() || record.redirect_uri !== redirectUri) return json({ error: "invalid_grant" }, 400);
   if (await hasPendingDeletion(record.user_id)) return json({ error: "account_deletion_pending" }, 400);
+  const { data: mfaEnabled, error: mfaError } = await admin.rpc(
+    "pocu_id_has_verified_mfa",
+    { p_user_id: record.user_id },
+  );
+  if (mfaError) throw mfaError;
+  if (mfaEnabled && record.auth_aal !== "aal2") {
+    const { error: invalidateError } = await admin.from("pocu_id_authorization_codes")
+      .update({ used_at: new Date().toISOString() })
+      .eq("code_hash", codeHash)
+      .is("used_at", null);
+    if (invalidateError) throw invalidateError;
+    return json({ error: "invalid_grant", error_description: "MFA reauthentication required" }, 400);
+  }
   if (record.code_challenge && (!verifier || !await verifyPkce(verifier, record.code_challenge))) return json({ error: "invalid_grant", error_description: "PKCE verification failed" }, 400);
   if (client.is_public && !record.code_challenge) return json({ error: "invalid_grant", error_description: "PKCE required" }, 400);
   const { data: consumed, error: consumeError } = await admin.from("pocu_id_authorization_codes").update({ used_at: new Date().toISOString() }).eq("code_hash", codeHash).is("used_at", null).gt("expires_at", new Date().toISOString()).select("user_id,scopes,nonce").maybeSingle();

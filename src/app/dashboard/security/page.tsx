@@ -93,25 +93,17 @@ export default function SecurityPage() {
     if (!factor?.id) return;
     setBusy(true);
     setMessage('');
-    const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError) {
-      setMessage(assuranceError.message);
-      setBusy(false);
-      return;
+    // Require a fresh TOTP challenge even when this session already has aal2.
+    // An old aal2 session alone must not be sufficient to disable the second factor.
+    const { data: challenge, error } = await supabase.auth.mfa.challenge({ factorId: factor.id });
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setDisableChallengeId(challenge.id);
+      setDisableCode('');
+      setMessage('Подтвердите отключение новым кодом из приложения-аутентификатора.');
     }
-    if (assurance.currentLevel !== 'aal2') {
-      const { data: challenge, error } = await supabase.auth.mfa.challenge({ factorId: factor.id });
-      if (error) {
-        setMessage(error.message);
-      } else {
-        setDisableChallengeId(challenge.id);
-        setDisableCode('');
-        setMessage('Подтвердите отключение кодом из приложения-аутентификатора.');
-      }
-      setBusy(false);
-      return;
-    }
-    await unenrollFactor();
+    setBusy(false);
   }
 
   async function confirmDisable(e: React.FormEvent) {
@@ -163,8 +155,15 @@ export default function SecurityPage() {
     setBusy(true);
     setMessage('');
     const { error } = await supabase.auth.updateUser({ password });
-    setMessage(error?.message ?? 'Пароль обновлён.');
-    if (!error) setPassword('');
+    if (error) {
+      setMessage(error.message);
+    } else {
+      const { error: revokeError } = await supabase.auth.signOut({ scope: 'others' });
+      setMessage(revokeError
+        ? 'Пароль обновлён, но завершить остальные сеансы не удалось: ' + revokeError.message
+        : 'Пароль обновлён. Остальные сеансы завершены.');
+      setPassword('');
+    }
     setBusy(false);
   }
 

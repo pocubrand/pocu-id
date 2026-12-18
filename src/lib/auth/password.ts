@@ -1,3 +1,5 @@
+import 'server-only';
+
 // src/lib/auth/password.ts
 import { hash, verify } from '@node-rs/argon2';
 

@@ -1,3 +1,5 @@
+import 'server-only';
+
 // src/lib/auth/session.ts
 import { cache } from 'react';
 import { cookies } from 'next/headers';

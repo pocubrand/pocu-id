@@ -105,9 +105,12 @@ export function AuthCard() {
       if (newPassword.length < 10 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) throw new Error('Минимум 10 символов, строчная и заглавная буква, цифра.');
       const { error } = await getSupabaseBrowser().auth.updateUser({ password: newPassword });
       if (error) throw error;
-      await getSupabaseBrowser().auth.signOut({ scope: 'local' });
+      const { error: revokeError } = await getSupabaseBrowser().auth.signOut({ scope: 'global' });
+      if (revokeError) await getSupabaseBrowser().auth.signOut({ scope: 'local' });
       setResetMode(false); setResetSent(false); setResetLinkReady(false); setNewPassword('');
-      setError('Пароль успешно обновлён. Теперь войдите с новым паролем.');
+      setError(revokeError
+        ? 'Пароль обновлён, но завершить все сеансы не удалось. Текущий сеанс завершён; войдите заново и проверьте список устройств.'
+        : 'Пароль успешно обновлён. Все активные сеансы завершены. Теперь войдите с новым паролем.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось обновить пароль.');
     } finally { setLoading(false); }

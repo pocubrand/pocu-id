@@ -77,6 +77,14 @@ async function authenticate(req: Request, origin: string | null) {
   // The token is first verified by Supabase Auth above. Only then do we use
   // its session_id claim to correlate with the authoritative auth.sessions row.
   const claims = decodePayload(token);
+  const { data: mfaEnabled, error: mfaError } = await admin.rpc(
+    "pocu_id_has_verified_mfa",
+    { p_user_id: data.user.id },
+  );
+  if (mfaError) throw mfaError;
+  if (mfaEnabled && claims?.aal !== "aal2") {
+    return { response: json({ error: "mfa_required" }, 403, origin) };
+  }
   const sessionId = typeof claims?.session_id === "string" ? claims.session_id : null;
   if (!sessionId || claims?.sub !== data.user.id) {
     return { response: json({ error: "session_not_found" }, 401, origin) };

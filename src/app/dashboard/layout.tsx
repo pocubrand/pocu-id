@@ -71,12 +71,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
     window.addEventListener('pocu-notifications-updated', handleNotificationsUpdated);
 
-    supabase.auth.getSession().then(({ data, error }) => {
+    supabase.auth.getSession().then(async ({ data, error }) => {
       if (!active) return;
       if (error || !data.session) {
         router.replace('/login');
         return;
       }
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) {
+        console.error('Pocu ID MFA assurance check failed:', assuranceError.message);
+        router.replace('/login');
+        return;
+      }
+      if (assurance.nextLevel === 'aal2' && assurance.currentLevel !== 'aal2') {
+        router.replace('/login?mfa=required');
+        return;
+      }
+      if (!active) return;
       currentUserId = data.session.user.id;
       setIsAdmin(data.session.user.app_metadata?.pocu_role === 'admin');
       setLoading(false);

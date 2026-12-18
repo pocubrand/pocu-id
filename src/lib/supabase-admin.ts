@@ -1,3 +1,5 @@
+import 'server-only';
+
 // src/lib/supabase-admin.ts
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 

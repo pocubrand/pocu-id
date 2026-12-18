@@ -37,8 +37,7 @@ function ConsentContent() {
     description: 'Приложение запрашивает подключение к вашему Pocu ID',
   };
   const permissions = [...new Set(scope.split(/\s+/).filter(Boolean))]
-    .filter((permission) => PERMISSION_LABELS[permission])
-    .map((permission) => PERMISSION_LABELS[permission]);
+    .map((permission) => PERMISSION_LABELS[permission] ?? `Дополнительное разрешение: ${permission}`);
 
   useEffect(() => {
     let active = true;

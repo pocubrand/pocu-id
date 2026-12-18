@@ -227,7 +227,21 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
   if (!request) return { prepared: false, blockers: ["request_not_found"] };
   if (!request.user_id) return { prepared: false, blockers: ["account_reference_missing"] };
   if (request.user_id === actorUserId) return { prepared: false, blockers: ["cannot_prepare_own_account"] };
-  if (request.status !== "reviewing") return { prepared: false, blockers: ["request_must_be_in_review"] };
+  if (request.status !== "reviewing" && request.status !== "processing") {
+    return { prepared: false, blockers: ["request_must_be_in_review"] };
+  }
+
+  // Lock the request into its irreversible phase before revoking sessions or
+  // deleting data in Pocu Music. The database row lock serializes this with
+  // the user's cancellation RPC, so only one operation can win.
+  const { data: processingStarted, error: processingError } = await admin.rpc(
+    "pocu_id_start_deletion_processing",
+    { p_request_id: requestId },
+  );
+  if (processingError) throw processingError;
+  if (processingStarted !== true) {
+    return { prepared: false, blockers: ["deletion_cannot_enter_processing"] };
+  }
 
   const userId = request.user_id;
   const { data: userResult, error: userError } = await admin.auth.admin.getUserById(userId);

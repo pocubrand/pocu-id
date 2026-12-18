@@ -1,3 +1,5 @@
+import 'server-only';
+
 // src/lib/db.ts
 import postgres from '@prisma/orm-postgres/runtime';
 import { contractFromJson } from '@prisma/orm-postgres/static';
