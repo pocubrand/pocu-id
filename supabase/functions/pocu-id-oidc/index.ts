@@ -8,14 +8,21 @@ const SITE = "https://pocubrand.github.io/pocu-id";
 const admin = createClient(SUPABASE_URL, SERVICE_ROLE, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
-const cors = {
-  "Access-Control-Allow-Origin": "https://pocubrand.github.io",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Vary": "Origin",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const ALLOWED_ORIGINS = new Set([
+  "https://pocubrand.github.io",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+]);
+function corsHeaders(origin: string | null) {
+  return {
+    "Access-Control-Allow-Origin": origin && ALLOWED_ORIGINS.has(origin) ? origin : "https://pocubrand.github.io",
+    "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+const json = (body: unknown, status = 200, req?: Request) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders(req?.headers.get("origin") ?? null), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 const fromB64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 const utf8 = new TextEncoder();
@@ -135,67 +142,67 @@ async function authorizeGet(req: Request) {
   const clientId = url.searchParams.get("client_id") ?? "";
   const redirectUri = url.searchParams.get("redirect_uri") ?? "";
   const { data: client } = await admin.from("pocu_id_oauth_clients").select("client_id,redirect_uris").eq("client_id", clientId).maybeSingle();
-  if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
-  try { const target = new URL(redirectUri); if (target.protocol !== "https:" && target.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
+  if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400, req);
+  try { const target = new URL(redirectUri); if (target.protocol !== "https:" && target.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400, req); } catch { return json({ error: "invalid_redirect_uri" }, 400, req); }
   const params = new URLSearchParams(url.searchParams);
   return Response.redirect(SITE + "/oauth/consent/?" + params.toString(), 302);
 }
 async function authorizePost(req: Request) {
   const auth = await getUserFromBearer(req);
-  if (!auth) return json({ error: "unauthorized" }, 401);
+  if (!auth) return json({ error: "unauthorized" }, 401, req);
   const user = auth.user;
   const { data: mfaEnabled, error: mfaError } = await admin.rpc(
     "pocu_id_has_verified_mfa",
     { p_user_id: user.id },
   );
   if (mfaError) throw mfaError;
-  if (mfaEnabled && auth.aal !== "aal2") return json({ error: "mfa_required" }, 403);
-  if (await hasPendingDeletion(user.id)) return json({ error: "account_deletion_pending" }, 403);
+  if (mfaEnabled && auth.aal !== "aal2") return json({ error: "mfa_required" }, 403, req);
+  if (await hasPendingDeletion(user.id)) return json({ error: "account_deletion_pending" }, 403, req);
   const body = await readBody(req);
   const clientId = String(body.client_id ?? "");
   const redirectUri = String(body.redirect_uri ?? "");
   const { data: client } = await admin.from("pocu_id_oauth_clients").select("*").eq("client_id", clientId).maybeSingle();
-  if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400);
+  if (!client || !(client.redirect_uris ?? []).includes(redirectUri)) return json({ error: "invalid_client" }, 400, req);
   let redirectTarget: URL;
-  try { redirectTarget = new URL(redirectUri); if (redirectTarget.protocol !== "https:" && redirectTarget.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400); } catch { return json({ error: "invalid_redirect_uri" }, 400); }
+  try { redirectTarget = new URL(redirectUri); if (redirectTarget.protocol !== "https:" && redirectTarget.hostname !== "localhost") return json({ error: "invalid_redirect_uri" }, 400, req); } catch { return json({ error: "invalid_redirect_uri" }, 400, req); }
   if (body.action === "deny") {
     redirectTarget.searchParams.set("error", "access_denied");
     if (body.state) redirectTarget.searchParams.set("state", String(body.state));
-    return json({ redirect_to: redirectTarget.toString() });
+    return json({ redirect_to: redirectTarget.toString() }, 200, req);
   }
   // Supabase Auth adds "openid" automatically; normalize duplicate scopes defensively.
   const scopes = [...new Set(String(body.scope ?? "openid").split(/\s+/).filter(Boolean))];
-  if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400);
+  if (!scopes.includes("openid") || scopes.some(s => !["openid","profile","email"].includes(s))) return json({ error: "invalid_scope" }, 400, req);
   const registeredScopes = Array.isArray(client.scopes) ? client.scopes : ["openid"];
-  if (scopes.some(scope => !registeredScopes.includes(scope))) return json({ error: "invalid_scope" }, 400);
+  if (scopes.some(scope => !registeredScopes.includes(scope))) return json({ error: "invalid_scope" }, 400, req);
   const challenge = String(body.code_challenge ?? "");
   const method = String(body.code_challenge_method ?? "");
-  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || method !== "S256") return json({ error: "invalid_request", error_description: "PKCE S256 required" }, 400);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || method !== "S256") return json({ error: "invalid_request", error_description: "PKCE S256 required" }, 400, req);
   const code = randomToken(32);
   const { error } = await admin.from("pocu_id_authorization_codes").insert({
     code_hash: await hashHex(code), client_id: clientId, user_id: user.id, redirect_uri: redirectUri,
     scopes, code_challenge: challenge || null, nonce: String(body.nonce ?? "") || null, auth_aal: auth.aal === "aal2" ? "aal2" : "aal1",
     expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
   });
-  if (error) return json({ error: "server_error" }, 500);
+  if (error) return json({ error: "server_error" }, 500, req);
   const target = new URL(redirectUri);
   target.searchParams.set("code", code);
   if (body.state) target.searchParams.set("state", String(body.state));
-  return json({ redirect_to: target.toString() });
+  return json({ redirect_to: target.toString() }, 200, req);
 }
 async function tokenPost(req: Request) {
   const body = await readBody(req);
   const client = await authenticateClient(req, body);
-  if (!client) return json({ error: "invalid_client" }, 401);
-  if (body.grant_type !== "authorization_code") return json({ error: "unsupported_grant_type" }, 400);
+  if (!client) return json({ error: "invalid_client" }, 401, req);
+  if (body.grant_type !== "authorization_code") return json({ error: "unsupported_grant_type" }, 400, req);
   const code = String(body.code ?? "");
   const redirectUri = String(body.redirect_uri ?? "");
   const verifier = String(body.code_verifier ?? "");
-  if (!code || !redirectUri) return json({ error: "invalid_request" }, 400);
+  if (!code || !redirectUri) return json({ error: "invalid_request" }, 400, req);
   const codeHash = await hashHex(code);
   const { data: record } = await admin.from("pocu_id_authorization_codes").select("*").eq("code_hash", codeHash).eq("client_id", client.client_id).maybeSingle();
-  if (!record || record.used_at || new Date(record.expires_at).getTime() < Date.now() || record.redirect_uri !== redirectUri) return json({ error: "invalid_grant" }, 400);
-  if (await hasPendingDeletion(record.user_id)) return json({ error: "account_deletion_pending" }, 400);
+  if (!record || record.used_at || new Date(record.expires_at).getTime() < Date.now() || record.redirect_uri !== redirectUri) return json({ error: "invalid_grant" }, 400, req);
+  if (await hasPendingDeletion(record.user_id)) return json({ error: "account_deletion_pending" }, 400, req);
   const { data: mfaEnabled, error: mfaError } = await admin.rpc(
     "pocu_id_has_verified_mfa",
     { p_user_id: record.user_id },
@@ -207,15 +214,15 @@ async function tokenPost(req: Request) {
       .eq("code_hash", codeHash)
       .is("used_at", null);
     if (invalidateError) throw invalidateError;
-    return json({ error: "invalid_grant", error_description: "MFA reauthentication required" }, 400);
+    return json({ error: "invalid_grant", error_description: "MFA reauthentication required" }, 400, req);
   }
-  if (record.code_challenge && (!verifier || !await verifyPkce(verifier, record.code_challenge))) return json({ error: "invalid_grant", error_description: "PKCE verification failed" }, 400);
-  if (client.is_public && !record.code_challenge) return json({ error: "invalid_grant", error_description: "PKCE required" }, 400);
+  if (record.code_challenge && (!verifier || !await verifyPkce(verifier, record.code_challenge))) return json({ error: "invalid_grant", error_description: "PKCE verification failed" }, 400, req);
+  if (client.is_public && !record.code_challenge) return json({ error: "invalid_grant", error_description: "PKCE required" }, 400, req);
   const { data: consumed, error: consumeError } = await admin.from("pocu_id_authorization_codes").update({ used_at: new Date().toISOString() }).eq("code_hash", codeHash).is("used_at", null).gt("expires_at", new Date().toISOString()).select("user_id,scopes,nonce").maybeSingle();
-  if (consumeError || !consumed) return json({ error: "invalid_grant" }, 400);
+  if (consumeError || !consumed) return json({ error: "invalid_grant" }, 400, req);
   const { data: user } = await admin.auth.admin.getUserById(consumed.user_id);
-  if (!user.user) return json({ error: "invalid_grant" }, 400);
-  if (await hasPendingDeletion(consumed.user_id)) return json({ error: "account_deletion_pending" }, 400);
+  if (!user.user) return json({ error: "invalid_grant" }, 400, req);
+  if (await hasPendingDeletion(consumed.user_id)) return json({ error: "account_deletion_pending" }, 400, req);
   const { data: profile } = await admin.from("pocu_id_profiles").select("username,display_name,avatar_url,email_verified").eq("id", user.user.id).maybeSingle();
   const now = Math.floor(Date.now()/1000);
   const { key, kid } = await getSigningKey();
@@ -242,13 +249,13 @@ async function tokenPost(req: Request) {
     revoked_at: null,
   }, { onConflict: "user_id,app_slug" });
   if (connectedError) throw connectedError;
-  return json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, id_token: idToken, scope });
+  return json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600, id_token: idToken, scope }, 200, req);
 }
 async function userinfo(req: Request) {
   const auth = req.headers.get("authorization") ?? "";
-  if (!auth.startsWith("Bearer ")) return json({ error: "invalid_token" }, 401);
+  if (!auth.startsWith("Bearer ")) return json({ error: "invalid_token" }, 401, req);
   const claims = await verifyAccessToken(auth.slice(7));
-  if (!claims || claims.token_use !== "access") return json({ error: "invalid_token" }, 401);
+  if (!claims || claims.token_use !== "access") return json({ error: "invalid_token" }, 401, req);
   const { data: connection, error: connectionError } = await admin
     .from("pocu_id_connected_apps")
     .select("id")
@@ -257,9 +264,9 @@ async function userinfo(req: Request) {
     .is("revoked_at", null)
     .maybeSingle();
   if (connectionError) throw connectionError;
-  if (!connection) return json({ error: "invalid_token" }, 401);
+  if (!connection) return json({ error: "invalid_token" }, 401, req);
   const { data: user } = await admin.auth.admin.getUserById(String(claims.sub));
-  if (!user.user) return json({ error: "invalid_token" }, 401);
+  if (!user.user) return json({ error: "invalid_token" }, 401, req);
   const { data: profile } = await admin.from("pocu_id_profiles").select("username,display_name,avatar_url,email_verified").eq("id", user.user.id).maybeSingle();
   const scopes = String(claims.scope ?? "").split(/\s+/);
   const result: Record<string, unknown> = { sub: user.user.id };
@@ -269,10 +276,10 @@ async function userinfo(req: Request) {
     result.name = profile?.display_name ?? profile?.username;
     result.picture = profile?.avatar_url;
   }
-  return json(result);
+  return json(result, 200, req);
 }
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req.headers.get("origin")) });
   const path = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
   try {
     if (path === "authorize" && req.method === "GET") return await authorizeGet(req);
@@ -281,11 +288,11 @@ Deno.serve(async (req) => {
     if (path === "userinfo" && (req.method === "GET" || req.method === "POST")) return await userinfo(req);
     if (path === "jwks" && req.method === "GET") {
       const { jwk } = await getSigningKey();
-      return json({ keys: [jwk] });
+      return json({ keys: [jwk] }, 200, req);
     }
-    return json({ error: "not_found" }, 404);
+    return json({ error: "not_found" }, 404, req);
   } catch (error) {
     console.error("pocu-id-oidc error", error);
-    return json({ error: "server_error" }, 500);
+    return json({ error: "server_error" }, 500, req);
   }
 });

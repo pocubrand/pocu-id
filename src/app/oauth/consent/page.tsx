@@ -10,6 +10,10 @@ const APPLICATIONS: Record<string, { name: string; description: string }> = {
     name: 'Pocu Music',
     description: 'Музыкальный сервис Pocu',
   },
+  'pocu-market-prod': {
+    name: 'Pocu Market',
+    description: 'Маркетплейс цифровых услуг Pocu',
+  },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {

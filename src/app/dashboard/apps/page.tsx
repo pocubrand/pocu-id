@@ -17,6 +17,11 @@ const APPLICATIONS: Record<string, { name: string; description: string; monogram
     description: 'Музыкальный сервис Pocu',
     monogram: 'M',
   },
+  'pocu-market-prod': {
+    name: 'Pocu Market',
+    description: 'Маркетплейс цифровых услуг Pocu',
+    monogram: 'P',
+  },
 };
 
 const PERMISSION_LABELS: Record<string, string> = {
