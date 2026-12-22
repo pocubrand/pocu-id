@@ -33,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: "(function(){try{var m=localStorage.getItem('pocu-id-theme')||'dark';var t=m==='system'?(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):m;document.documentElement.dataset.themeMode=m;document.documentElement.dataset.theme=t;}catch(e){}})();" }} />
         <meta name="darkreader-lock" />
         <link rel="manifest" href="/pocu-id/manifest.json" />
+        <link rel="icon" type="image/svg+xml" href="/pocu-id/favicon.svg" />
         <meta name="theme-color" content="#04080f" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
