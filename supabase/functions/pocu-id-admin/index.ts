@@ -220,6 +220,47 @@ async function listAvatarObjectPaths(prefix: string, depth = 0): Promise<string[
   return paths;
 }
 
+async function deletePocuMarketAccount(userId: string, requestId: string) {
+  const { error: beginError } = await admin.rpc("pocu_id_market_begin_deletion", {
+    p_pocu_subject: userId, p_request_id: requestId,
+  });
+  if (beginError) throw beginError;
+
+  const { data: fileRows, error: filesError } = await admin.rpc("pocu_id_market_deletion_files", {
+    p_pocu_subject: userId, p_request_id: requestId,
+  });
+  if (filesError) throw filesError;
+
+  const files = Array.isArray(fileRows) ? fileRows as { bucketId?: unknown; objectPath?: unknown }[] : [];
+  const byBucket = new Map<string, string[]>();
+  for (const file of files) {
+    if (file.bucketId !== "market-private" ||
+        typeof file.objectPath !== "string" || !file.objectPath || file.objectPath.startsWith("/")) {
+      throw new Error("pocu_market_deletion_file_reference_invalid");
+    }
+    const paths = byBucket.get(file.bucketId) ?? [];
+    paths.push(file.objectPath);
+    byBucket.set(file.bucketId, paths);
+  }
+
+  let storageObjectsRemoved = 0;
+  for (const [bucket, paths] of byBucket) {
+    for (let offset = 0; offset < paths.length; offset += 100) {
+      const batch = paths.slice(offset, offset + 100);
+      const { data, error } = await admin.storage.from(bucket).remove(batch);
+      if (error) throw error;
+      storageObjectsRemoved += data?.length ?? 0;
+    }
+  }
+
+  const { data: anonymization, error: anonymizationError } = await admin.rpc(
+    "pocu_id_anonymize_market_customer",
+    { p_pocu_subject: userId, p_request_id: requestId },
+  );
+  if (anonymizationError) throw anonymizationError;
+  return { ...(anonymization as Record<string, unknown>), storageObjectsRemoved };
+}
+
 async function prepareDeletion(requestId: string, actorUserId: string) {
   const { data: request, error: requestError } = await admin.from("pocu_id_deletion_requests")
     .select("id,user_id,status").eq("id", requestId).maybeSingle();
@@ -232,7 +273,7 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
   }
 
   // Lock the request into its irreversible phase before revoking sessions or
-  // deleting data in Pocu Music. The database row lock serializes this with
+  // deleting linked-app data. The database row lock serializes this with
   // the user's cancellation RPC, so only one operation can win.
   const { data: processingStarted, error: processingError } = await admin.rpc(
     "pocu_id_start_deletion_processing",
@@ -247,6 +288,22 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
   const { data: userResult, error: userError } = await admin.auth.admin.getUserById(userId);
   if (userError && userError.status !== 404) throw userError;
   if (!userResult?.user) return { prepared: false, blockers: ["account_not_found"] };
+
+  // A deleting account must lose any Pocu ID / Market administrator privileges
+  // immediately, including while already-issued access tokens are still valid.
+  if (userResult.user.app_metadata?.pocu_role === "admin") {
+    const { error: roleError } = await admin.auth.admin.updateUserById(userId, {
+      app_metadata: { ...userResult.user.app_metadata, pocu_role: null },
+    });
+    if (roleError) throw roleError;
+    const { error: roleAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
+      actor_user_id: actorUserId,
+      target_user_id: userId,
+      action: "deletion_admin_role_revoked",
+      metadata: { request_id: requestId },
+    });
+    if (roleAuditError) throw roleAuditError;
+  }
 
   // A completed cleanup for this request is replayed from the audit record.
   // This makes retries safe after the client loses the original response.
@@ -276,6 +333,13 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
       console.error("Pocu Music deletion handshake failed", { requestId, error });
       return { prepared: false, blockers: ["pocu_music_deletion_failed"], note: "Pocu Music не подтвердил удаление. Аккаунт Pocu ID пока не удаляется; повторите подготовку после восстановления связи." };
     }
+    let marketDeletion: Record<string, unknown>;
+    try {
+      marketDeletion = await deletePocuMarketAccount(userId, requestId);
+    } catch (error) {
+      console.error("Pocu Market deletion handshake failed", { requestId, error });
+      return { prepared: false, blockers: ["pocu_market_deletion_failed"], note: "Pocu Market не подтвердил анонимизацию. Удаление Pocu ID приостановлено; повторите подготовку после проверки ошибки." };
+    }
     const { error: musicAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
       actor_user_id: actorUserId,
       target_user_id: userId,
@@ -283,14 +347,22 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
       metadata: { request_id: requestId, ...(musicDeletion ?? {}) },
     });
     if (musicAuditError) throw musicAuditError;
-    const updatedCleanup = { ...cleanup, preservedPocuMusicConnections: [] };
+    const { error: marketAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
+      actor_user_id: actorUserId,
+      target_user_id: userId,
+      action: "pocu_market_account_anonymized",
+      metadata: { request_id: requestId, ...marketDeletion },
+    });
+    if (marketAuditError) throw marketAuditError;
+    const updatedCleanup = { ...cleanup, preservedPocuMusicConnections: [], marketDeletion };
     return {
       prepared: true,
       cleanup: updatedCleanup,
       musicDeletion,
+      marketDeletion,
       blockers: [],
       preflight: await deletionPreflight(requestId),
-      note: "Pocu ID cleanup and the Pocu Music deletion handshake are complete. The Pocu ID account itself has not yet been deleted.",
+      note: "Pocu ID cleanup, Pocu Music deletion, and Pocu Market anonymization are complete. The Pocu ID account itself has not yet been deleted.",
     };
   }
 
@@ -359,6 +431,14 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
     return { prepared: false, blockers: ["pocu_music_deletion_failed"], note: "Pocu Music не подтвердил удаление. Аккаунт Pocu ID пока не удаляется; повторите подготовку после восстановления связи." };
   }
 
+  let marketDeletion: Record<string, unknown>;
+  try {
+    marketDeletion = await deletePocuMarketAccount(userId, requestId);
+  } catch (error) {
+    console.error("Pocu Market deletion handshake failed", { requestId, error });
+    return { prepared: false, blockers: ["pocu_market_deletion_failed"], note: "Pocu Market не подтвердил анонимизацию. Удаление Pocu ID приостановлено; повторите подготовку после проверки ошибки." };
+  }
+
   const cleanup = {
     revokedAuthSessions,
     revokedPocuIdSessions: pocuSessions?.length ?? 0,
@@ -367,6 +447,7 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
     removedAvatarObjects,
     preservedPocuMusicConnections: [],
     musicDeletion,
+    marketDeletion,
   };
   const { error: musicAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
     actor_user_id: actorUserId,
@@ -375,6 +456,13 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
     metadata: { request_id: requestId, ...(musicDeletion ?? {}) },
   });
   if (musicAuditError) throw musicAuditError;
+  const { error: marketAuditError } = await admin.from("pocu_id_admin_audit_log").insert({
+    actor_user_id: actorUserId,
+    target_user_id: userId,
+    action: "pocu_market_account_anonymized",
+    metadata: { request_id: requestId, ...marketDeletion },
+  });
+  if (marketAuditError) throw marketAuditError;
   const { error: auditError } = await admin.from("pocu_id_admin_audit_log").insert({
     actor_user_id: actorUserId,
     target_user_id: userId,
@@ -389,7 +477,7 @@ async function prepareDeletion(requestId: string, actorUserId: string) {
     cleanup,
     blockers: [],
     preflight: await deletionPreflight(requestId),
-    note: "Pocu ID cleanup and Pocu Music deletion handshake are complete. The Pocu ID account itself has not yet been deleted.",
+    note: "Pocu ID cleanup, Pocu Music deletion, and Pocu Market anonymization are complete. The Pocu ID account itself has not yet been deleted.",
   };
 }
 async function deletionPreflight(requestId: string) {
