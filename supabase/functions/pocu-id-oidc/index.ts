@@ -178,6 +178,26 @@ async function authorizePost(req: Request) {
   const challenge = String(body.code_challenge ?? "");
   const method = String(body.code_challenge_method ?? "");
   if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || method !== "S256") return json({ error: "invalid_request", error_description: "PKCE S256 required" }, 400, req);
+
+  // Silent re-authorization is allowed only when this user has an active
+  // connection for this exact client and previously granted every requested scope.
+  if (body.action === "check") {
+    const { data: connection, error: connectionError } = await admin
+      .from("pocu_id_connected_apps")
+      .select("scopes")
+      .eq("user_id", user.id)
+      .eq("app_slug", clientId)
+      .is("revoked_at", null)
+      .maybeSingle();
+    if (connectionError) throw connectionError;
+    const grantedScopes = Array.isArray(connection?.scopes) ? connection.scopes : [];
+    if (!connection || scopes.some(scope => !grantedScopes.includes(scope))) {
+      return json({ consent_required: true }, 200, req);
+    }
+  } else if (body.action !== "allow") {
+    return json({ error: "invalid_request" }, 400, req);
+  }
+
   const code = randomToken(32);
   const { error } = await admin.from("pocu_id_authorization_codes").insert({
     code_hash: await hashHex(code), client_id: clientId, user_id: user.id, redirect_uri: redirectUri,

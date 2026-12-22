@@ -27,6 +27,7 @@ function ConsentContent() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
+  const [silentChecking, setSilentChecking] = useState(true);
   const [error, setError] = useState('');
 
   const clientId = params.get('client_id') ?? '';
@@ -58,6 +59,59 @@ function ConsentContent() {
       active = false;
     };
   }, [router]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+
+    async function checkSavedConsent() {
+      try {
+        const { data: { session } } = await getSupabaseBrowser().auth.getSession();
+        if (!session) throw new Error('Сессия истекла.');
+        const response = await fetch('https://tpkirrvhojtukzldalvj.supabase.co/functions/v1/pocu-id-oidc/authorize', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + session.access_token,
+          },
+          body: JSON.stringify({
+            action: 'check',
+            client_id: clientId,
+            redirect_uri: redirectUri,
+            state,
+            scope,
+            code_challenge: challenge,
+            code_challenge_method: method,
+            nonce,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error_description || result.error || 'Не удалось проверить разрешение.');
+        if (result.consent_required) {
+          if (active) setSilentChecking(false);
+          return;
+        }
+
+        const approved = new URL(result.redirect_to);
+        const expected = new URL(redirectUri);
+        if (approved.origin !== expected.origin || approved.pathname !== expected.pathname) {
+          throw new Error('Сервер вернул неожиданный адрес возврата.');
+        }
+        if (active) window.location.replace(approved.toString());
+      } catch {
+        // Fail closed: on a check error, keep the explicit consent screen available.
+        if (active) {
+          setError('Не удалось проверить сохранённое разрешение. Подтвердите подключение ещё раз.');
+          setSilentChecking(false);
+        }
+      }
+    }
+
+    checkSavedConsent();
+    return () => {
+      active = false;
+    };
+  }, [user, clientId, redirectUri, state, scope, challenge, method, nonce]);
 
   async function decide(allow: boolean) {
     if (!allow) {
@@ -126,6 +180,7 @@ function ConsentContent() {
           Authorization: 'Bearer ' + session.access_token,
         },
         body: JSON.stringify({
+          action: 'allow',
           client_id: clientId,
           redirect_uri: redirectUri,
           state,
@@ -146,6 +201,10 @@ function ConsentContent() {
       setError(e instanceof Error ? e.message : 'Ошибка авторизации.');
       setBusy(false);
     }
+  }
+
+  if (silentChecking) {
+    return <main className="min-h-dvh flex items-center justify-center px-4 py-10 text-sm text-[var(--color-pocu-muted)]">Проверяем сохранённое разрешение…</main>;
   }
 
   return (
